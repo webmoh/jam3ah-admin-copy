@@ -1,0 +1,365 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   nav.css — the admin sidebar: independent scrolling + collapsible categories
+   Run 16, F1. Loaded AFTER /admin.css, so the `.sidebar-nav` rule below wins at
+   equal specificity (admin.css:130 declares only display/flex-direction/gap —
+   nothing here is fighting it, the two are additive).
+
+   Nothing in this file may restyle `.nav-item` itself: every tab must stay
+   pixel-identical to before Run 16 (plan §1.3). Category headers are the only
+   new visual element.
+
+   Run 67 adds the bottom block's Compact switch (the last section of this
+   file). Its rules reach only `.sidebar-actions` and the items inside it —
+   never a tab in the scrolling list — and the compact rules set no `display`
+   and no `!important`, so an inline `display:none` (the Notifications item in
+   the native app, Help for a role-denied teacher) keeps winning.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── F1a: the nav is the only part of the sidebar that scrolls ──
+   `.sidebar` stays `position: fixed; top:0; bottom:0` (admin.css:95) and its
+   header / actions / footer stay pinned; only this box overflows.
+   `min-height: 0` is load-bearing — a flex child's default `min-height: auto`
+   refuses to shrink below its content, so without it the nav simply grows past
+   the viewport again and nothing scrolls. */
+.sidebar-nav {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    /* The drawer must not chain its scroll to the page behind it (phones). */
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding-right: 2px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
+}
+
+.sidebar-nav::-webkit-scrollbar {
+    width: 8px;
+}
+
+.sidebar-nav::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.sidebar-nav::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.28);
+    border-radius: 999px;
+}
+
+.sidebar-nav::-webkit-scrollbar-thumb:hover {
+    background: rgba(148, 163, 184, 0.45);
+}
+
+/* ── The "Collapse all / Expand all" control (plan §1.3, cut line C6) ──
+   Sits in the sidebar header, never inside the scroller. `flex-wrap` on the
+   header is a safety net: if the brand + button ever exceed 192px of usable
+   width (e.g. the webfont failed to load) the button drops to its own
+   right-aligned line instead of squeezing — and clipping — the gradient-clipped
+   brand text.
+   The 48px bottom margin was pure dead space directly above a list the owner
+   cannot reach the bottom of; halving it buys back one row at every viewport. */
+.sidebar-header {
+    flex-wrap: wrap;
+    row-gap: var(--space-xs);
+    margin-bottom: var(--space-lg);
+}
+
+.nav-all-btn {
+    margin-left: auto;
+    flex-shrink: 0;
+    white-space: nowrap;
+    background: none;
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-sm);
+    padding: 2px 6px;
+    color: var(--text-secondary);
+    font-family: var(--font-display);
+    /* Sized so the LONGER label ("Collapse all") still fits on the brand's line:
+       otherwise the header grows a row on collapse and shrinks it again on
+       expand — a layout jump every time the control is pressed. */
+    font-size: 0.58rem;
+    font-weight: 600;
+    letter-spacing: 0;
+    cursor: pointer;
+    transition: color var(--duration-fast) var(--ease-out),
+        border-color var(--duration-fast) var(--ease-out);
+}
+
+.nav-all-btn:hover {
+    color: var(--text-primary);
+    border-color: rgba(155, 163, 194, 0.3);
+}
+
+.nav-all-btn:focus-visible {
+    outline: 2px solid var(--accent-light);
+    outline-offset: 2px;
+}
+
+/* ── F1b: categories ── */
+.nav-cat {
+    display: block;
+}
+
+/* Zero visible children for this account → the whole category disappears
+   (nav.js computes it from the children's LIVE display, never from an area
+   list, so it can't disagree with renderSidebarFromAreas()). */
+.nav-cat.hidden {
+    display: none;
+}
+
+.nav-cat-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    background: none;
+    border: none;
+    padding: 7px 14px 3px;
+    /* Plan §1.5 (BINDING): --text-muted (#636D8C) measures 3.59:1 on the sidebar
+       surface and FAILS AA for an 11.2px label. --text-secondary (#9BA3C2)
+       measures ~7.4:1 — the harness re-measures it against the RENDERED pixel. */
+    color: var(--text-secondary);
+    font-family: var(--font-display);
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    text-align: left;
+    cursor: pointer;
+    transition: color var(--duration-fast) var(--ease-out);
+}
+
+.nav-cat-head:hover {
+    color: var(--text-primary);
+}
+
+.nav-cat-head:focus-visible {
+    outline: 2px solid var(--accent-light);
+    outline-offset: -2px;
+    border-radius: var(--radius-sm);
+}
+
+/* Exactly ONE visible child → a disclosure control that reveals one row is pure
+   friction, so the category renders as a bare nav item (plan §1.2). */
+.nav-cat.bare > .nav-cat-head {
+    display: none;
+}
+
+.nav-cat-chev {
+    flex-shrink: 0;
+    transition: transform var(--duration-fast) var(--ease-out);
+}
+
+/* A down-chevron rotated -90deg (counter-clockwise) points RIGHT in LTR —
+   the same collapsed affordance the dashboard groups use. */
+.nav-cat.collapsed .nav-cat-chev {
+    transform: rotate(-90deg);
+}
+
+.nav-cat-label {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Rolled-up count while the category is collapsed (plan §1.6). Inherits
+   .nav-badge's pill styling from admin.css:2194. */
+.nav-cat-badge {
+    margin-left: auto;
+    flex-shrink: 0;
+}
+
+.nav-cat-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+}
+
+/* ── Notifications + Logout: pinned below the scroller (plan §1.1, C7) ──
+   The owner's complaint is literally "hard to reach the bottom", and Logout IS
+   the bottom item. Keeping them out of the scroll area also removes two rows
+   from it. Ids and the .nav-item class are unchanged, so every existing
+   listener (#navNotify, #logoutBtn, initPushUI's #notifyLabel) still binds. */
+.sidebar-actions {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+    flex-shrink: 0;
+    /* Run 67 (A5): 8 → 12 px each side of the divider, because the 24 px
+       Compact pill sits ON the divider — half of it above (inside this
+       margin, clear of the list's last tab) and half below (inside this
+       padding, clear of the first item). */
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border-default);
+}
+
+/* ── "there is more below" ──
+   macOS and iOS both use OVERLAY scrollbars: nothing is painted until you
+   already scroll, so a clipped list can read as a list that simply ENDS — which
+   is the owner's original complaint restated. A fade over the last rows says
+   "keep going" at every viewport, including the iPhone PWA where no scrollbar
+   can ever be shown. nav.js toggles `nav-more-below` on the scroller from its
+   real scroll position; the fade paints on the pinned actions block, so it can
+   never scroll away. rgb(16,22,37) is the MEASURED sidebar surface. */
+.sidebar-nav.nav-more-below+.sidebar-actions::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 100%;
+    height: 26px;
+    pointer-events: none;
+    background: linear-gradient(to bottom, rgba(16, 22, 37, 0), rgba(16, 22, 37, 0.92));
+}
+
+/* ── Run 67: the Compact switch for the bottom block ──
+   The owner (2026-11-08): "i want option to compress the list (help - andriod
+   app - notification - notification settings - logout ) so i be better for me
+   while working". nav.js toggles `nav-actions-compact` on `.sidebar-actions`
+   and remembers it per browser (navActions.v1). Expanded is the default and
+   looks as before, plus this pill.
+
+   The pill sits ON the block's top divider, left-aligned: absolute, so it adds
+   no row and takes no part in the flex layout; above the `::before` fade
+   (z-index) with a SOLID background (the measured sidebar surface) so the fade
+   and the divider never show through its words. --text-secondary at 0.7rem/600
+   is the category headings' pair (~7.4:1 on this surface). */
+.nav-actions-toggle {
+    position: absolute;
+    top: -12px;
+    left: 8px;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    box-sizing: border-box;
+    height: 24px;
+    margin: 0;
+    padding: 0 9px 0 7px;
+    border: 1px solid rgba(155, 163, 194, 0.22);
+    border-radius: 999px;
+    background: rgb(16, 22, 37);
+    color: var(--text-secondary);
+    font-family: var(--font-display);
+    font-size: 0.7rem;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: color var(--duration-fast) var(--ease-out),
+        border-color var(--duration-fast) var(--ease-out);
+}
+
+.nav-actions-toggle:hover {
+    color: var(--text-primary);
+    border-color: rgba(155, 163, 194, 0.4);
+}
+
+.nav-actions-toggle:focus-visible {
+    outline: 2px solid var(--accent-light);
+    outline-offset: 2px;
+}
+
+.nav-actions-chev {
+    flex-shrink: 0;
+    transition: transform var(--duration-fast) var(--ease-out);
+}
+
+/* A3: the shared `.nav-item { transition: all }` (admin.css) would animate the
+   items' padding and size every time the block switches between a column and
+   a row. Limited here, for the bottom block only, to the hover colours. */
+.sidebar-actions .nav-item {
+    transition-property: background-color, color;
+}
+
+/* ── compact: one row of icons ──
+   No `display` and no `!important` below: an item an inline `display:none`
+   hides (the native app's Notifications, a role-denied teacher's Help) stays
+   hidden, and the remaining cells share the row. */
+.sidebar-actions.nav-actions-compact {
+    flex-direction: row;
+    gap: var(--space-xs);
+}
+
+/* A2: five cells must fit the 192 px the sidebar leaves (240 − 2×24) with no
+   overflow: (192 − 4×4) / 5 = 35.2 px each, and 20 px icon + 2×6 px = 32 px
+   is the most a cell may need. `flex: 1 1 0` + `min-width: 0` make the cells
+   equal whatever their hidden words measure. */
+.sidebar-actions.nav-actions-compact > .nav-item {
+    position: relative;
+    flex: 1 1 0;
+    min-width: 0;
+    justify-content: center;
+    padding-left: 6px;
+    padding-right: 6px;
+}
+
+/* The words stay in the page for screen readers (the visually-hidden clip
+   pattern — never display:none / visibility:hidden, which would also take the
+   accessible name away). nav.js puts the same words in each item's tooltip. */
+.sidebar-actions.nav-actions-compact > .nav-item > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.sidebar-actions.nav-actions-compact > .nav-item:focus-visible {
+    outline: 2px solid var(--accent-light);
+    outline-offset: -2px;
+}
+
+.sidebar-actions.nav-actions-compact > .nav-actions-toggle .nav-actions-chev {
+    transform: rotate(180deg);
+}
+
+/* The bell's state, once its words are hidden. nav.js copies it from
+   #notifyLabel into data-notify-state: ON → a filled green dot, OFF → a ring,
+   blocked → a red square, install app → an amber square. "n/a", the plain
+   "Notifications" before the panel has asked the browser, and anything else
+   get no attribute and therefore no dot (A4). Drawn in compact only — the
+   words say it in the expanded block. */
+.sidebar-actions.nav-actions-compact > #navNotify[data-notify-state]::after {
+    content: '';
+    position: absolute;
+    top: 7px;
+    left: calc(50% + 3px);
+    box-sizing: border-box;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    pointer-events: none;
+}
+
+.sidebar-actions.nav-actions-compact > #navNotify[data-notify-state="on"]::after {
+    background: var(--success-color);
+    box-shadow: 0 0 0 2px rgb(16, 22, 37);
+}
+
+.sidebar-actions.nav-actions-compact > #navNotify[data-notify-state="off"]::after {
+    border: 2px solid var(--text-secondary);
+    background: rgb(16, 22, 37);
+}
+
+.sidebar-actions.nav-actions-compact > #navNotify[data-notify-state="blocked"]::after {
+    border-radius: 2px;
+    background: var(--error-color);
+    box-shadow: 0 0 0 2px rgb(16, 22, 37);
+}
+
+.sidebar-actions.nav-actions-compact > #navNotify[data-notify-state="install"]::after {
+    border-radius: 2px;
+    background: #FBBF24;
+    box-shadow: 0 0 0 2px rgb(16, 22, 37);
+}

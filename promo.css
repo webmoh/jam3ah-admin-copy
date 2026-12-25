@@ -1,0 +1,123 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   promo.css — Accounting → Promo codes and the customer page's Referral line
+   (Run 74, lane E3). The structure is ledger.css's (`.ledger-card`,
+   `.ledger-table`, `.ledger-stack` — one card per row on a phone — `.ledger-tag`,
+   `.ledger-field`), the switch is notifprefs.css's; this file adds only what is
+   new: the switch rows, the state chips, the code form and the customer picker.
+   Every chip tint is the panel's badge recipe (a translucent wash of the hue on
+   the dark card, a light text tint of the same hue — admin.css's badges).
+   ⚠ A chip is NEVER placed inside a truncating cell: `text-overflow: ellipsis`
+   replaces an inline-block outright (the Run 33 F-1 / Run 36 lesson), so every
+   cell holding a chip wraps.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.promo-page { display: flex; flex-direction: column; gap: var(--space-md); }
+.promo-intro { max-width: 860px; }
+
+/* ── the two switches ── */
+.promo-switch-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px var(--space-md);
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border-default);
+    min-height: 44px;
+}
+.promo-switch-text { min-width: 0; flex: 1 1 260px; }
+.promo-switch-label { font-size: 0.95rem; font-weight: 600; color: var(--text-primary); }
+.promo-switch-ctl { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
+/* a 44 px touch target around the 44×24 switch (the paylocks precedent) */
+.promo-switch::after { content: ''; position: absolute; top: -10px; bottom: -10px; left: -4px; right: -4px; }
+.promo-switch:disabled { opacity: 0.45; cursor: not-allowed; }
+.promo-row-error { flex: 1 1 100%; }
+
+/* ── the four numbers ── */
+/* top-aligned: a two-line hint under one box must not lift its neighbours' boxes */
+.promo-numbers { margin-top: var(--space-sm); align-items: flex-start; }
+.promo-num-field { flex: 1 1 190px; max-width: 260px; }
+.promo-num-input { width: 100%; box-sizing: border-box; }
+/* `.ledger-field` is an uppercase, nowrap LABEL column; its label wraps here (the
+   four labels are long) and the hint under the box reads as a sentence, not as a
+   second label — two classes so they out-rank `.ledger-field > span`. */
+.ledger-field.promo-num-field > span { white-space: normal; }
+.promo-field-hint, .ledger-field > span.promo-field-hint {
+    font-size: 0.76rem; line-height: 1.4; color: var(--text-muted);
+    white-space: normal; text-transform: none; letter-spacing: normal; font-family: var(--font-body);
+}
+.ledger-card p.promo-readonly { color: var(--text-secondary); }
+.ledger-card p.promo-meta { color: var(--text-secondary); }
+
+/* ── the tables ── */
+.promo-table td { vertical-align: top; }
+.promo-code-name { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9rem; font-weight: 600; letter-spacing: 0.02em; }
+.promo-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.promo-ref-note > td { padding-top: 0; border-top: none; }
+/* a cell holding two lines (a name + its note, a chip + its note) stays ONE flex
+   item in a phone card (ledger.css .ledger-stack td is display:flex) */
+.promo-cell { min-width: 0; }
+.promo-inline-note { display: inline; margin-left: 6px; }
+
+/* ── the state chips (Used / Reserved / Released / Refunded / Available) ── */
+.promo-chip {
+    display: inline-block;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    font-weight: 600;
+    line-height: 1.5;
+    white-space: nowrap;
+    color: #C7C9FF;
+    background: rgba(99, 102, 241, 0.15);
+}
+.promo-chip-used { color: #4ADE80; background: rgba(34, 197, 94, 0.15); }
+.promo-chip-reserved { color: #FBBF24; background: rgba(245, 158, 11, 0.15); }
+.promo-chip-released { color: #9BA3C2; background: rgba(148, 163, 194, 0.15); }
+.promo-chip-refunded { color: #FCA5A5; background: rgba(239, 68, 68, 0.14); }
+.promo-chip-done { color: #A5A8FF; background: rgba(99, 102, 241, 0.15); }
+
+/* ── the modal ── */
+.promo-modal-content { max-width: 1100px; width: min(1100px, 96vw); }
+/* on a wide screen the uses table keeps a date and a price on one line */
+@media (min-width: 701px) {
+    #promoUsesTable td[data-label="Applied"] > .promo-cell > :first-child,
+    #promoUsesTable td[data-label="Price"] { white-space: nowrap; }
+    #promoUsesTable td[data-label="Applied"] { white-space: nowrap; }
+}
+.promo-modal-content .detail-body { overflow-y: auto; }
+.promo-modal-content .detail-footer { gap: var(--space-sm); flex-wrap: wrap; }
+.promo-detail { display: flex; flex-direction: column; gap: var(--space-sm); }
+.promo-form { display: flex; flex-direction: column; gap: var(--space-sm); }
+.promo-code-input { text-transform: uppercase; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.04em; }
+.promo-check { display: flex; align-items: flex-start; gap: 8px; font-size: 0.88rem; color: var(--text-primary); line-height: 1.45; min-height: 32px; }
+.promo-check input { margin-top: 3px; }
+/* a checkbox's explanation wraps as ordinary text after the words, never as a
+   second flex column squeezing the label into one word per line on a phone */
+.promo-check { flex-wrap: wrap; column-gap: 8px; row-gap: 0; }
+.promo-check .ledger-muted { flex: 1 1 100%; padding-left: 26px; font-size: 0.8rem; }
+.promo-cust-picker { gap: 6px; }
+.promo-cust-chips { min-height: 28px; align-items: center; }
+/* .ledger-field is an uppercase label box: only its first span is the label —
+   the chips (student names), the results and their messages are ordinary text */
+.promo-cust-picker > :not(:first-child) { text-transform: none; letter-spacing: normal; font-family: var(--font-body); }
+.promo-cust-results { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* ── the customer page's Referral line ── */
+.promo-cust-code { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.promo-cust-code code { color: var(--text-primary); font-size: 0.92rem; letter-spacing: 0.04em; }
+.promo-cust-code .copy-btn { margin-left: 0; }
+.promo-cust-door { margin-top: 6px; }
+.promo-cust-disable { display: flex; flex-direction: column; gap: 6px; max-width: 420px; }
+
+/* ── phones: inputs at 16 px so iOS Safari does not zoom (Run 52) ── */
+@media (max-width: 700px) {
+    /* one number per row: ledger.css puts two fields side by side on a phone
+       (`.ledger-filters .ledger-field:not(.ledger-field-wide)`), too narrow for these labels */
+    .promo-numbers.ledger-filters .ledger-field.promo-num-field { flex: 1 1 100%; max-width: none; }
+    .promo-page input[type="text"], .promo-page input[type="search"], .promo-page select,
+    .promo-form input[type="text"], .promo-form input[type="search"], .promo-form input[type="date"],
+    .promo-form select, .promo-form textarea, .promo-cust-disable input { font-size: 16px; }
+    .promo-inline-note { display: block; margin: 4px 0 0; }
+    .promo-modal-content .detail-footer .action-btn, .promo-modal-content .detail-footer .modal-btn { min-height: 44px; }
+}
