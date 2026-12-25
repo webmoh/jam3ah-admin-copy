@@ -1,0 +1,258 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   acct-core.js — Accounting redesign: shell, fake data store, posting rules.
+   DESIGN PREVIEW. No API calls. Every figure and name is made up.
+
+   ── WHO CALLS IN ──
+   Real panel: admin.js owns the Accounting sub-tabs (ACCT_TAB_ORDER) and would
+   call `window.JamAcctNew.show(container)` when the Accounting view opens. Each
+   tab lives in its own acct-<tab>.js and registers itself with
+   JamAcctNew.register(key, {label, render}). Nothing else is global.
+
+   ── THE ONE RULE EVERY SCREEN FOLLOWS ──
+   Money rows are written ONLY through store.post() and removed ONLY through
+   store.remove(). remove() DELETES the entry (no reversing entry, owner's rule)
+   and writes who/when/why to the Audit log (Ledger → Audit log).
+   Entries are dated by the CLASS date when they come from Lectures.
+   ═══════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  var TODAY = '2026-11-30';
+  var ME = 'Admin (preview)';
+  // Account names: read from the live chart of accounts (Ledger > Accounts), view only.
+  var A = {
+    cash: '1010 Cash', bank: '1020 Bank',
+    payzah: '1110 Payzah (uncleared)', deema: '1120 Deema (uncleared)',
+    stud: '2100 Student credit balances', tpay: '2200 Teacher payables',
+    rev: '4100 Class revenue', disc: '4800 Discounts (contra)', refrev: '4900 Refunds and credits given back (contra)',
+    tcost: '5100 Teacher pay', fee: '5200 Payment gateway fees', exp: '5400 Operating expenses'
+  };
+
+
+  function money(n) { return (Math.round((+n || 0) * 1000) / 1000).toFixed(3); }
+  function r3(n) { return Math.round((+n || 0) * 1000) / 1000; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function h(tag, attrs, kids) {
+    var e = document.createElement(tag);
+    if (attrs) Object.keys(attrs).forEach(function (k) {
+      var v = attrs[k];
+      if (v == null || v === false) return;
+      if (k === 'class') e.className = v;
+      else if (k === 'text') e.textContent = v;
+      else if (k === 'html') e.innerHTML = v;
+      else if (k.indexOf('on') === 0) e.addEventListener(k.slice(2), v);
+      else e.setAttribute(k, v === true ? '' : v);
+    });
+    (kids || []).forEach(function (c) { if (c != null) e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+    return e;
+  }
+
+  // ── seed data (fake) ────────────────────────────────────────────────────
+  var store = {
+    entries: [], audit: [], bills: [], transfers: [], expenses: [], _id: 1, _bill: 1, _tr: 1, _ex: 1,
+    listeners: [],
+    pricing: {
+      groups: [ // size, first hour, additional hour (KWD)
+        { size: '1 student', first: 17, add: 15 }, { size: '2 students', first: 30, add: 24 },
+        { size: '3 students', first: 39, add: 33 }, { size: '4 students', first: 44, add: 40 },
+        { size: '5+ students (per student)', first: 9, add: 10 }],
+      packages: [
+        { name: 'Package Focus', hours: 4, price: 62, active: true },
+        { name: 'Package Progress', hours: 8, price: 120, active: true },
+        { name: 'Package Quick support', hours: 2, price: 32, active: true },
+        { name: 'Package Custom plan', hours: 20, price: 250, active: true }]
+    },
+    teachers: [
+      { id: 't1', name: 'Teacher One', rates: [9, 8.5, 8, 8, 7], from: '2026-09-22', until: '2027-09-22' },
+      { id: 't2', name: 'Teacher Two', rates: [10, 10, 9, 9, 8], from: '2026-10-01', until: '2027-10-01' },
+      { id: 't3', name: 'Teacher Three', rates: [null, null, null, null, null], from: null, until: null }],
+    fees: [
+      { gw: 'Payzah', method: 'KNET', pct: 1.0, fixed: 0.1 }, { gw: 'Payzah', method: 'Card', pct: 2.5, fixed: 0 },
+      { gw: 'Payzah', method: 'Any method', pct: 1.5, fixed: 0 }, { gw: 'Deema', method: 'Every payment', pct: 3.0, fixed: 0 },
+      { gw: 'Wamd', method: 'Every payment', pct: 1.0, fixed: 0 }],
+    payrollDueDay: 5,
+    lectures: [], links: [], recurring: [], employees: []
+  };
+  store.TODAY = TODAY; store.ME = ME; store.A = A;
+  store.on = function (f) { store.listeners.push(f); };
+  store.emit = function () { store.listeners.forEach(function (f) { f(); }); };
+  store.feeFor = function (gw, method) {
+    var r = store.fees.filter(function (x) { return x.gw === gw && x.method === method; })[0] ||
+      store.fees.filter(function (x) { return x.gw === gw && (x.method === 'Any method' || x.method === 'Every payment'); })[0];
+    return r || { pct: 0, fixed: 0 };
+  };
+  store.fee = function (gw, method, gross) { var r = store.feeFor(gw, method); return r3(gross * r.pct / 100 + r.fixed); };
+  store.classPrice = function (g, hours) { var p = store.pricing.groups[g - 1]; return r3(p.first + Math.max(0, hours - 1) * p.add); };
+  store.teacherAmount = function (tid, g, hours) {
+    var t = store.teachers.filter(function (x) { return x.id === tid; })[0]; if (!t) return null;
+    var rate = t.rates[Math.min(g, 5) - 1]; return rate == null ? null : r3(rate * hours);
+  };
+
+  store.post = function (src, date, memo, lines) {
+    var dr = 0, cr = 0; lines.forEach(function (l) { dr += l.dr || 0; cr += l.cr || 0; });
+    if (Math.abs(dr - cr) > 0.0005) throw new Error('Entry not balanced: Dr ' + money(dr) + ' / Cr ' + money(cr));
+    var e = { id: 'E-' + ('000' + store._id++).slice(-4), date: date, memo: memo, src: src, lines: lines.map(function (l) { return { acct: l.acct, dr: r3(l.dr || 0), cr: r3(l.cr || 0) }; }) };
+    store.entries.push(e); return e.id;
+  };
+  store.remove = function (id, why) {
+    var i = store.entries.map(function (e) { return e.id; }).indexOf(id); if (i < 0) return;
+    var e = store.entries.splice(i, 1)[0];
+    store.audit.unshift({ at: TODAY + ' 12:00', by: ME, action: 'Entry deleted (undo)', entry: e.id, memo: e.memo, src: e.src.label, why: why || '' });
+  };
+  store.log = function (action, memo, src) { store.audit.unshift({ at: TODAY + ' 12:00', by: ME, action: action, entry: '', memo: memo, src: src || '', why: '' }); };
+  store.entry = function (id) { return store.entries.filter(function (e) { return e.id === id; })[0]; };
+  store.balance = function (acct) { var b = 0; store.entries.forEach(function (e) { e.lines.forEach(function (l) { if (l.acct === acct) b += l.dr - l.cr; }); }); return r3(b); };
+
+
+  // ── chart of accounts + default accounts per operation ──────────────────
+  var CHART = [
+    ['1010','Cash','Asset','النقدية'],['1020','Bank','Asset','البنك'],['1110','Payzah (uncleared)','Asset','Payzah — غير مُسوّى'],['1120','Deema (uncleared)','Asset','Deema — غير مُسوّى'],
+    ['1130','Wamd (not yet confirmed)','Asset','Wamd — غير مؤكَّد'],['1190','Received / paid — account not yet classified','Asset','مقبوضات/مدفوعات غير مصنّفة'],['1200','Student accounts','Asset','حسابات الطلاب'],
+    ['1290','Class charges not yet paid','Asset','رسوم حصص لم تُدفع بعد'],['2100','Student credit balances','Liability','الأرصدة الدائنة للطلاب'],['2200','Teacher payables','Liability','مستحقات المدرسين'],
+    ['2300','Tax payable','Liability','ضريبة مستحقة'],['2900','Receipts under review','Liability','مقبوضات قيد المراجعة'],['3100','Opening balance equity','Equity','حقوق ملكية افتتاحية'],
+    ['4100','Class revenue','Revenue','إيراد الحصص'],['4200','Bundle revenue','Revenue','إيراد الباقات'],['4300','Late-cancellation revenue','Revenue','إيراد الإلغاء'],['4400','Other income','Revenue','إيرادات أخرى'],
+    ['4800','Discounts (contra)','Revenue','الخصومات'],['4900','Refunds and credits given back (contra)','Revenue','المستردات والأرصدة المُعادة'],
+    ['5100','Teacher pay','Expense','أجور المدرسين'],['5200','Payment gateway fees','Expense','رسوم بوابات الدفع'],['5300','Staff salaries','Expense','رواتب الموظفين'],['5400','Operating expenses','Expense','المصروفات التشغيلية']];
+  store.coa = CHART.map(function (r) { return { code: r[0], name: r[1], full: r[0] + ' ' + r[1], type: r[2], ar: r[3], system: true }; });
+  store.CATS = ['Software subscription', 'Marketing', 'Office', 'Bank charges', 'Other'];
+  // OPS: every operation that books an entry. sides/names describe its lines in order.
+  store.OPS = {
+    link_Payzah: { label: 'Link paid (Payzah)', sides: ['Dr', 'Cr'], names: ['Gateway (uncleared)', 'Student credit'] },
+    link_Deema: { label: 'Link paid (Deema)', sides: ['Dr', 'Cr'], names: ['Gateway (uncleared)', 'Student credit'] },
+    payout_Payzah: { label: 'Payout received (Payzah)', sides: ['Dr', 'Dr', 'Cr'], names: ['Bank (received)', 'Gateway fee', 'Gateway (uncleared)'] },
+    payout_Deema: { label: 'Payout received (Deema)', sides: ['Dr', 'Dr', 'Cr'], names: ['Bank (received)', 'Gateway fee', 'Gateway (uncleared)'] },
+    wamd: { label: 'Wamd payment', sides: ['Dr', 'Dr', 'Cr'], names: ['Bank (received)', 'Gateway fee', 'Student credit'] },
+    student: { label: 'Lectures: Student (revenue)', sides: ['Dr', 'Dr', 'Cr'], names: ['Student credit', 'Sales discount', 'Revenue'] },
+    teacher: { label: 'Lectures: Teacher (bill)', sides: ['Dr', 'Cr'], names: ['Teacher cost', 'Teacher payables'] },
+    transfer: { label: 'Payable: teacher transfer', sides: ['Dr', 'Cr'], names: ['Teacher payables', 'Bank'] },
+    refund: { label: 'Refund to customer', sides: ['Dr', 'Cr'], names: ['Student credit', 'Bank'] },
+    bill_cancel: { label: 'Cancel teacher bill (reversing entry)', sides: ['Dr', 'Cr'], names: ['Teacher payables', 'Teacher cost'] },
+    refund_rev: { label: 'Refund of revenue', sides: ['Dr', 'Cr'], names: ['Revenue', 'Student credit'] }
+  };
+  store.def = {
+    link_Payzah: [A.payzah, A.stud], link_Deema: [A.deema, A.stud], payout_Payzah: [A.bank, A.fee, A.payzah], payout_Deema: [A.bank, A.fee, A.deema],
+    wamd: [A.bank, A.fee, A.stud], student: [A.stud, A.disc, A.rev], teacher: [A.tcost, A.tpay], transfer: [A.tpay, A.bank], refund: [A.stud, A.bank], refund_rev: [A.refrev, A.stud], bill_cancel: [A.tpay, A.tcost]
+  };
+  store.CATS.forEach(function (c) { store.OPS['expense_' + c] = { label: 'Expense: ' + c, sides: ['Dr', 'Cr'], names: ['Expense', 'Paid from'] }; store.def['expense_' + c] = [A.exp, A.bank]; });
+
+  // lectures
+  function lec(n, o) { o.n = n; o.rec = { teacher: null, student: null, ignore: false }; store.lectures.push(o); return o; }
+  lec(3001, { student: 'Student A', teacher: 'Teacher One', tid: 't1', date: '2026-11-24', time: '18:00', g: 1, hours: 1, status: 'Completed', pay: 'Paid 17.000', disc: 0 });
+  lec(3002, { student: 'Student B', teacher: 'Teacher One', tid: 't1', date: '2026-11-25', time: '20:00', g: 2, hours: 1.5, status: 'Completed', pay: 'Paid 37.800', disc: 10 });
+  lec(3003, { student: 'Student C', teacher: 'Teacher Two', tid: 't2', date: '2026-11-26', time: '17:00', g: 1, hours: 2, status: 'Completed', pay: 'Paid 32.000', disc: 0 });
+  lec(3004, { student: 'Student D', teacher: 'Teacher Three', tid: 't3', date: '2026-11-27', time: '19:00', g: 1, hours: 1, status: 'Completed', pay: 'Paid 17.000', disc: 0 });
+  lec(3005, { student: 'Student E', teacher: 'Teacher Two', tid: 't2', date: '2026-12-01', time: '16:00', g: 1, hours: 1, status: 'Scheduled', pay: 'Unpaid', disc: 0 });
+  lec(3006, { student: 'Student F', teacher: 'Teacher One', tid: 't1', date: '2026-11-28', time: '21:00', g: 1, hours: 1, status: 'Cancelled', pay: '-', disc: 0 });
+  lec(3007, { student: 'Student G', teacher: 'Teacher Two', tid: 't2', date: '2026-07-09', time: '18:00', g: 1, hours: 2, status: 'Completed', pay: 'No money', disc: 0, imported: true });
+  var done = lec(3000, { student: 'Student H', teacher: 'Teacher Two', tid: 't2', date: '2026-11-22', time: '19:00', g: 1, hours: 1, status: 'Completed', pay: 'Paid 17.000', disc: 0 });
+  store.lectures.forEach(function (l) {
+    l.price = store.classPrice(l.g, l.hours);
+    l.tamt = store.teacherAmount(l.tid, l.g, l.hours);
+  });
+  store.lectures[1].price = store.classPrice(2, 1.5);
+  // 3000 is already recorded (shows the Done + locked state)
+  (function () {
+    var src = { type: 'lecture', ref: 3000, label: 'Lectures #3000' };
+    done.rec.student = store.post(src, done.date, 'Class #3000 revenue', [{ acct: A.stud, dr: 17 }, { acct: A.rev, cr: 17 }]);
+    done.rec.teacher = store.post(src, done.date, 'Class #3000 teacher bill', [{ acct: A.tcost, dr: 10 }, { acct: A.tpay, cr: 10 }]);
+    store.bills.push({ id: 'B-' + store._bill++, lec: 3000, tid: 't2', lesson: 'Class #3000 Student H', date: done.date, amount: 10, paid: 0, entry: done.rec.teacher });
+  })();
+
+  // payment links
+  function link(o) { store.links.push(o); return o; }
+  var p1 = link({ id: 'PL-101', title: 'Session #3001', customer: 'Student A', purpose: 'Session', amount: 17, status: 'Paid', gw: 'Payzah', method: 'KNET', date: '2026-11-24', payout: false, refunded: 0, lec: 3001 });
+  var p2 = link({ id: 'PL-102', title: 'Session #3002', customer: 'Student B', purpose: 'Session', amount: 37.8, status: 'Paid', gw: 'Deema', method: 'Every payment', date: '2026-11-25', payout: false, refunded: 0, lec: 3002 });
+  var p3 = link({ id: 'PL-103', title: 'Package Quick support', customer: 'Student I', purpose: 'Bundle', amount: 32, status: 'Paid', gw: 'Payzah', method: 'Card', date: '2026-11-20', payout: true, refunded: 0 });
+  link({ id: 'PL-104', title: 'Extra time +30 min', customer: 'Student C', purpose: 'Extra time', amount: 8.5, status: 'Active', gw: '', method: '', date: '2026-11-29', payout: false, refunded: 0 });
+  link({ id: 'PL-105', title: 'Custom amount', customer: 'Student J', purpose: 'Custom', amount: 10, status: 'Cancelled', gw: '', method: '', date: '2026-11-18', payout: false, refunded: 0 });
+  link({ id: 'PL-106', title: 'Session #3009', customer: 'Student K', purpose: 'Session', amount: 20, status: 'Expired', gw: '', method: '', date: '2026-11-10', payout: false, refunded: 0 });
+  link({ id: 'PL-107', title: 'Session #3010 part 1 of 2', customer: 'Student L', purpose: 'Session', amount: 15, status: 'Paid', gw: 'Payzah', method: 'KNET', date: '2026-11-27', payout: false, refunded: 0, part: 'Part 1 of 2' });
+  link({ id: 'PL-108', title: 'Session #3010 part 2 of 2', customer: 'Student M', purpose: 'Session', amount: 15, status: 'Paid', gw: 'Payzah', method: 'KNET', date: '2026-11-27', payout: false, refunded: 0, part: 'Part 2 of 2' });
+  store.links.forEach(function (p) {
+    if (p.status !== 'Paid') return;
+    var up = p.gw === 'Deema' ? A.deema : A.payzah, src = { type: 'link', ref: p.id, label: 'Payment link ' + p.id };
+    p.eCollect = store.post(src, p.date, 'Link ' + p.id + ' paid (' + p.gw + ')', [{ acct: up, dr: p.amount }, { acct: A.stud, cr: p.amount }]);
+  });
+  (function () { // p3 payout already landed
+    var fee = store.fee(p3.gw, p3.method, p3.amount);
+    p3.ePayout = store.post({ type: 'payout', ref: p3.id, label: 'Payout (PL-103)' }, '2026-11-23', 'Payzah payout received',
+      [{ acct: A.bank, dr: r3(p3.amount - fee) }, { acct: A.fee, dr: fee }, { acct: A.payzah, cr: p3.amount }]);
+  })();
+
+  // expenses and recurring, employees
+  store.recurring = [
+    { id: 'R-1', cat: 'Software subscription', name: 'Tool A subscription', amount: 61.79, day: 3, freq: 'Monthly', lastRecorded: '2026-11' },
+    { id: 'R-2', cat: 'Software subscription', name: 'Tool B subscription', amount: 6.8, day: 17, freq: 'Monthly', lastRecorded: '2026-10' },
+    { id: 'R-3', cat: 'Software subscription', name: 'Domain renewal', amount: 12.0, day: 28, freq: 'Monthly', lastRecorded: '2026-10' }];
+  store.expenses.push({ id: 'X-' + store._ex++, date: '2026-11-03', cat: 'Software subscription', desc: 'Tool A subscription', amount: 61.79, from: 'bank', fromRecurring: 'R-1', invoice: true,
+    entry: store.post({ type: 'expense', ref: 'R-1', label: 'Expense X-1' }, '2026-11-03', 'Expense: Tool A subscription', [{ acct: A.exp, dr: 61.79 }, { acct: A.bank, cr: 61.79 }]) });
+  store.employees = []; // today's live panel has no employees: the replica shows the same empty state
+
+  // ── shell ───────────────────────────────────────────────────────────────
+  var tabs = [], current = 'paylinks', root = null, body = null;
+  var api = {
+    store: store, util: { money: money, r3: r3, esc: esc, h: h, A: A },
+    register: function (key, def) { tabs.push({ key: key, def: def }); },
+    go: function (key, focus) { current = key; api.focus = focus || null; render(); },
+    toast: function (msg) { var t = h('div', { class: 'an-toast', text: msg }); document.body.appendChild(t); setTimeout(function () { t.remove(); }, 2600); },
+    modal: function (title, bodyEl, buttons) {
+      var back = h('div', { class: 'an-modalback' });
+      function close() { back.remove(); }
+      var foot = h('div', { class: 'an-foot' }, (buttons || []).map(function (b) {
+        return h('button', { class: 'an-btn ' + (b.cls || ''), text: b.label, onclick: function () { if (b.fn) { var r = b.fn(close); if (r === false) return; } if (!b.keep) close(); } });
+      }));
+      back.appendChild(h('div', { class: 'an-modal', role: 'dialog' }, [h('h3', { text: title }), bodyEl, foot]));
+      document.body.appendChild(back); return close;
+    },
+
+    // picker: the entry preview with an account select on every line, pre-filled from Default accounts.
+    // set(amounts) updates the amounts (zero lines are hidden); lines() returns the lines to post.
+    picker: function (key, amounts, overrides) {
+      var op = store.OPS[key], accts = store.def[key].slice(), sels = [], rows = [], amtEls = [], cur = amounts || [];
+      var box = h('div', { class: 'an-entrybox an-picker', 'data-op': key });
+      op.sides.forEach(function (side, i) {
+        var want = overrides && overrides[i] ? overrides[i] : accts[i];
+        var sel = h('select', { class: 'an-select', 'data-line': i, style: 'max-width:230px;font-size:.75rem' });
+        store.coa.forEach(function (c) { var o = h('option', { text: c.full, value: c.full }); if (c.full === want) o.selected = true; sel.appendChild(o); });
+        var amt = h('span', { class: 'an-mono' });
+        var row = h('div', { class: side === 'Cr' ? 'cr' : '' }, [h('span', { text: side + '  ' + op.names[i] }), sel, amt]);
+        sels.push(sel); rows.push(row); amtEls.push(amt); box.appendChild(row);
+      });
+      function paint() { var any = false; rows.forEach(function (r, i) { var v = r3(cur[i] || 0); r.style.display = v > 0 ? '' : 'none'; if (v > 0) any = true; amtEls[i].textContent = money(v); }); box.style.display = any ? '' : 'none'; }
+      paint();
+      return { el: box, set: function (a) { cur = a; paint(); }, lines: function () {
+        var out = []; op.sides.forEach(function (side, i) { var v = r3(cur[i] || 0); if (v > 0) { var l = { acct: sels[i].value }; l[side === 'Dr' ? 'dr' : 'cr'] = v; out.push(l); } }); return out; } };
+    },
+    bookModal: function (o) {
+      var p = api.picker(o.key, o.amounts, o.overrides);
+      var b = h('div', {}, [o.note ? h('p', { class: 'an-note', text: o.note }) : null, p.el, h('p', { class: 'an-note', text: 'Accounts come from Entries → Default accounts. Change one here for this entry only.' })]);
+      api.modal(o.title, b, [{ label: 'Cancel' }, { label: 'Book entry', cls: 'primary', fn: function () { return o.onConfirm(p.lines()); } }]);
+    },
+    entryBox: function (lines) {
+      return h('div', { class: 'an-entrybox' }, lines.map(function (l) {
+        return h('div', { class: l.cr ? 'cr' : '' }, [h('span', { text: (l.cr ? 'Cr  ' : 'Dr  ') + l.acct }), h('span', { class: 'an-mono', text: money(l.dr || l.cr) })]);
+      }));
+    },
+    show: function (container) {
+      root = h('div', { class: 'an-root' }); container.innerHTML = ''; container.appendChild(root);
+      store.on(render); render();
+    }
+  };
+  var ORDER = ['paylinks', 'lectures', 'entries', 'expenses', 'employees', 'payable', 'pricing', 'ledger', 'settings', 'reports'];
+  function render() {
+    if (!root) return;
+    root.innerHTML = '';
+    var bar = h('div', { class: 'an-subtabs', id: 'anTabs' });
+    ORDER.forEach(function (k) {
+      var t = tabs.filter(function (x) { return x.key === k; })[0]; if (!t) return;
+      bar.appendChild(h('button', { class: 'an-subtab' + (k === current ? ' active' : ''), 'data-tab': k, onclick: function () { api.go(k); } },
+        [t.def.label].concat(t.def.tag ? [h('span', { class: 'an-tag', text: t.def.tag })] : [])));
+    });
+    root.insertBefore(h('div', { class: 'an-head' }, [h('h2', { text: 'Accounting' }), h('div', { class: 'an-actions' }, ['+ Payment link', '+ Add entry', '+ Add expense', '+ Add employee'].map(function (t) { return h('button', { class: 'an-btn primary', text: t, onclick: function () { api.toast('As today: opens the existing form'); } }); }).concat([h('button', { class: 'an-btn', text: '⬇ Export ▾', onclick: function () { api.toast('As today'); } })]))]), null);
+    root.appendChild(bar);
+    var cur = tabs.filter(function (x) { return x.key === current; })[0];
+    body = h('div', { id: 'anBody' }); root.appendChild(body);
+    cur.def.render(body);
+  }
+  window.JamAcctNew = api;
+})();
+

@@ -1,0 +1,17 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   acctnew-mount.css — Accounting redesign (v4.2) mounted inside the panel.
+   Scoped to the Accounting view only. The legacy sub-tabs and sub-views stay in
+   the DOM (admin.js still finds every id it knows) but stop being painted, and
+   the new panel takes their place. Nothing outside Accounting is touched.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* 1. The new panel replaces the legacy section body. */
+#view-accounting[data-acct-new="1"] > *:not(#acctNewRoot) { display: none !important; }
+#view-accounting > #acctNewRoot { min-width: 0; }
+
+/* 2. The shell already prints the page title ("Accounting") and its own four
+      quick-add buttons. The panel brings both, so the shell's copies step aside
+      instead of sitting on top of the panel's identical row. */
+html[data-acct-new="1"] .header-actions[data-view-actions="accounting"] { display: none !important; }
+#view-accounting[data-acct-new="1"] .an-head h2 { display: none; }
+#view-accounting[data-acct-new="1"] .an-head { justify-content: flex-end; }
