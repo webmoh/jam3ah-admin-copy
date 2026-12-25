@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Jam3ah – Sign in</title>
+    <meta name="robots" content="noindex, nofollow">
+    <!-- Run 18: ONE sign-in page for staff AND instructors, served at BOTH /login
+         and /instructor/login (server.js alias route), posting to the ONE endpoint
+         POST /api/admin/login. The server answers role + redirect after password
+         proof; the page decides nothing about who the user is.
+
+         PWA manifest (reviewer amendment A9 — SYNCHRONOUS, in <head>, before any
+         body content, so the share sheet always sees the chosen manifest): the
+         portal's manifest has scope /instructor. A teacher who installs the portal
+         from this page must get THAT scope — otherwise, once his session expires,
+         his installed app would open the sign-in page in an out-of-scope in-app
+         browser sheet with a separate cookie jar and stay signed out. Rule:
+           path under /instructor  OR  ?next= under /instructor  → /instructor/manifest.json
+           path under /manager     OR  ?next= under /manager     → /manager/manifest.json
+           otherwise                                              → /manifest.json
+         "Under /instructor" = exactly /instructor, or /instructor followed by
+         "/", "?" or "#" (so /instructorX is NOT the portal). The same helper
+         decides the post-login redirect below, so the two rules cannot drift.
+
+         Run 22 (amendment A7) — the LANGUAGE uses that SAME predicate, never a
+         second pathname test: the teacher's door is Arabic-first and the staff
+         door stays English, and a stale /login?next=/instructor… bookmark now
+         gets Arabic AND the portal manifest rather than one of each. Everything
+         Arabic below is inside `if (surface)`, so the staff path renders exactly
+         as it did before this run — same markup, same requests, same page.
+
+         Run 24 (plan §7.4) — this page now serves THREE principals: staff, a
+         teacher, and a team MANAGER at /manager. A7's rule is extended rather
+         than copied: isPortalPath() became surfaceOf(), ONE predicate with
+         THREE answers, and the manifest, the language and the post-login
+         redirect are all read off it. The two regexes below mirror
+         auth.js's SURFACE_PATH_RE character for character (the server is the
+         authority; server.js's GET /, the login response and POST
+         /api/admin/handoff all share that one table). They match at a SEGMENT
+         BOUNDARY, so /instructorX and /manager-swaps belong to NOBODY's
+         surface and fall through to the staff answer, exactly as before.
+         Both non-staff doors are Arabic-first (D-A1/D-A3); staff stay English. -->
+    <script>
+        var SURFACE_PATH_RE = {
+            instructor: /^\/instructor(?:[/?#]|$)/,
+            manager: /^\/manager(?:[/?#]|$)/
+        };
+        // 'instructor' | 'manager' | null — the ONE pathname predicate on this page.
+        function surfaceOf(p) {
+            if (typeof p !== 'string' || !p) return null;
+            if (SURFACE_PATH_RE.instructor.test(p)) return 'instructor';
+            if (SURFACE_PATH_RE.manager.test(p)) return 'manager';
+            return null;
+        }
+        // Where a role lands with no usable destination of its own, and which
+        // surface contains it. Both mirror auth.js (ROLE_HOME / ROLE_SURFACE).
+        var ROLE_HOME = { admin: '/', teacher: '/instructor', manager: '/manager' };
+        var ROLE_SURFACE = { teacher: 'instructor', manager: 'manager' };
+        // A same-site local path: starts with "/", but not "//" (protocol-relative
+        // URL) and not "/\" (browsers normalise the backslash to "//").
+        function isLocalPath(p) {
+            return typeof p === 'string' && p.charAt(0) === '/' && p.charAt(1) !== '/' && p.charAt(1) !== '\\';
+        }
+        (function () {
+            var surface = null;
+            try {
+                var next = new URLSearchParams(window.location.search).get('next');
+                surface = surfaceOf(window.location.pathname)
+                    || (isLocalPath(next) ? surfaceOf(next) : null);
+            } catch (e) { surface = null; }
+            var link = document.createElement('link');
+            link.rel = 'manifest';
+            link.href = surface ? '/' + surface + '/manifest.json' : '/manifest.json';
+            document.head.appendChild(link);
+
+            window.__JAM3AH_LOGIN_SURFACE = surface;
+            // Kept under its original name: the body script below reads it to
+            // decide whether to reach the dictionary at all, and "is this a
+            // non-staff door" is still exactly the question it asks.
+            window.__JAM3AH_PORTAL_LOGIN = !!surface;
+            if (!surface) return;   // ── staff door: nothing below runs ──
+
+            // Direction first, synchronously, exactly like the manifest above:
+            // a teacher must never see this card paint left-to-right and flip.
+            var L = 'ar';                       // D-A3 — Arabic unless he chose otherwise
+            try {
+                var v = window.localStorage.getItem('jam3ah.lang');
+                if (v === 'en' || v === 'ar') L = v;
+            } catch (e) { /* private mode / storage disabled */ }
+            document.documentElement.setAttribute('lang', L);
+            document.documentElement.setAttribute('dir', L === 'ar' ? 'rtl' : 'ltr');
+            window.__JAM3AH_LANG = L;
+
+            // The portal's own dictionary — one store for the portal, the
+            // manager console AND this door (plan §B.1 forbids a fifth store;
+            // Run 24 §7.2 put the console's `mgr.*` namespace in the same
+            // file). document.write is the
+            // deliberate choice over appendChild: a parser-blocking script means
+            // the card's first paint is already Arabic, where an async append
+            // would show "Sign in" and swap it a moment later. Chrome's
+            // document.write intervention applies only to CROSS-origin scripts
+            // on slow connections; this one is same-origin and exempt.
+            document.write('<scr' + 'ipt src="/instructor/i18n.js"><\/scr' + 'ipt>');
+        })();
+    </script>
+    <meta name="theme-color" content="#0A0D1A">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <!-- "Jam3ah" on purpose for BOTH manifests: it is the title admin.html and
+         /instructor/index.html both set, so an icon added from here reads exactly
+         like one added from the app itself. -->
+    <meta name="apple-mobile-web-app-title" content="Jam3ah">
+    <link rel="apple-touch-icon" href="/icons/icon-180.png">
+    <link rel="icon" type="image/png" href="/icons/icon-192.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=DM+Sans:wght@400;500;600&display=swap"
+        rel="stylesheet">
+    <style>
+        *,
+        *::before,
+        *::after {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'DM Sans', sans-serif;
+            background: #0A0D1A;
+            color: #F1F3F9;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+        .login-card {
+            background: rgba(16, 20, 40, 0.85);
+            border: 1px solid rgba(155, 163, 194, 0.12);
+            border-radius: 20px;
+            padding: 48px 40px;
+            max-width: 400px;
+            width: 100%;
+            text-align: center;
+            backdrop-filter: blur(20px);
+        }
+
+        .login-logo {
+            width: 80px;
+            height: auto;
+            margin-bottom: 24px;
+            opacity: 0.9;
+        }
+
+        .login-title {
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.5rem;
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: #F1F3F9;
+        }
+
+        .login-subtitle {
+            font-size: 0.9rem;
+            color: #636D8C;
+            margin-bottom: 32px;
+        }
+
+        .login-input {
+            width: 100%;
+            padding: 14px 18px;
+            font-family: 'DM Sans', sans-serif;
+            /* 16px minimum so iOS Safari never zooms the page on focus. */
+            font-size: 1rem;
+            color: #F1F3F9;
+            background: rgba(16, 20, 40, 0.6);
+            border: 1.5px solid rgba(155, 163, 194, 0.15);
+            border-radius: 12px;
+            outline: none;
+            text-align: center;
+            letter-spacing: 2px;
+            transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .login-input::placeholder {
+            color: #636D8C;
+            letter-spacing: 0;
+        }
+
+        .login-input:focus {
+            border-color: #2E3192;
+            box-shadow: 0 0 0 3px rgba(46, 49, 146, 0.2);
+        }
+
+        .login-input.error {
+            border-color: #EF4136;
+            animation: shake 0.4s ease;
+        }
+
+        @keyframes shake {
+
+            0%,
+            100% {
+                transform: translateX(0);
+            }
+
+            25% {
+                transform: translateX(-6px);
+            }
+
+            75% {
+                transform: translateX(6px);
+            }
+        }
+
+        .login-btn {
+            width: 100%;
+            padding: 14px;
+            margin-top: 16px;
+            font-family: 'Outfit', sans-serif;
+            font-size: 1rem;
+            font-weight: 600;
+            color: #fff;
+            background: #2E3192;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.25s;
+        }
+
+        .login-btn:hover {
+            background: #1F2270;
+            transform: translateY(-1px);
+            box-shadow: 0 6px 20px rgba(46, 49, 146, 0.3);
+        }
+
+        .login-btn:active {
+            transform: translateY(0);
+        }
+
+        .login-btn[disabled] {
+            opacity: 0.6;
+            cursor: default;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .login-error {
+            font-size: 0.85rem;
+            color: #EF4136;
+            margin-top: 12px;
+            min-height: 1.2em;
+            line-height: 1.5;
+        }
+
+        /* Run 22 — the language chip, built by script on the PORTAL path only.
+           No element carries these classes on the staff path, so the staff page
+           renders identically. */
+        .login-lang {
+            margin-top: 22px;
+            padding-top: 18px;
+            border-top: 1px solid rgba(155, 163, 194, 0.12);
+        }
+
+        .login-lang-btn {
+            font-family: 'DM Sans', sans-serif;
+            font-size: 0.85rem;
+            color: #9BA3C2;
+            background: rgba(16, 20, 40, 0.6);
+            border: 1px solid rgba(155, 163, 194, 0.15);
+            border-radius: 999px;
+            /* HIG tap target — this is a phone-first page for the teachers. */
+            min-height: 44px;
+            padding: 8px 18px;
+            cursor: pointer;
+        }
+
+        .login-lang-btn:hover {
+            color: #F1F3F9;
+            border-color: #7B80D4;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="login-card">
+        <img src="/logo.png" alt="Jam3ah" class="login-logo">
+        <h1 class="login-title">Sign in</h1>
+        <p class="login-subtitle">Jam3ah staff and instructors</p>
+        <form id="loginForm">
+            <input type="text" id="username" class="login-input" placeholder="Username" autocomplete="username"
+                autocapitalize="none" spellcheck="false" autofocus required
+                style="text-align:left; letter-spacing:0; margin-bottom:12px;">
+            <input type="password" id="password" class="login-input" placeholder="Password" autocomplete="current-password"
+                required>
+            <button type="submit" class="login-btn" id="loginBtn">Sign In</button>
+            <p class="login-error" id="loginError"></p>
+        </form>
+    </div>
+    <script>
+        const form = document.getElementById('loginForm');
+        const username = document.getElementById('username');
+        const password = document.getElementById('password');
+        const loginBtn = document.getElementById('loginBtn');
+        const errorEl = document.getElementById('loginError');
+
+        // Run 22 — one string, two doors. On the staff path this returns the
+        // English literal that was here before this run, character for
+        // character; only the portal door reaches the dictionary.
+        function LT(key, english) {
+            return (window.__JAM3AH_PORTAL_LOGIN && window.I18N) ? window.I18N.t(key) : english;
+        }
+
+        // ── The portal door, in Arabic (A7) ────────────────────────────────
+        // Nothing here touches the markup: it reads by class, so the staff page
+        // has the same DOM it always had. The body copy stays English in the
+        // file so a failed dictionary load degrades to a working English page.
+        (function () {
+            if (!window.__JAM3AH_PORTAL_LOGIN || !window.I18N) return;
+            const I = window.I18N;
+            const byClass = (c) => document.querySelector('.' + c);
+            document.title = I.t('login.title');
+            const h = byClass('login-title'); if (h) h.textContent = I.t('login.heading');
+            // The only line on this card that differs between the two non-staff
+            // doors, and it names the door the URL already names — nothing here
+            // is a refusal, so the "nothing before password proof differs by
+            // role" rule is untouched: a wrong password says the same sentence
+            // on all three doors.
+            const s = byClass('login-subtitle');
+            if (s) s.textContent = I.t(window.__JAM3AH_LOGIN_SURFACE === 'manager' ? 'mgr.login.subtitle' : 'login.subtitle');
+            username.placeholder = I.t('login.username');
+            password.placeholder = I.t('login.password');
+            loginBtn.textContent = I.t('login.submit');
+            // Credentials are Latin. dir="auto" keeps the Arabic placeholder
+            // reading right-to-left and flips the field to left-to-right the
+            // moment he types a username; text-align:start (overriding the
+            // inline "left") keeps the caret at the edge he reads from.
+            username.dir = 'auto';
+            username.style.textAlign = 'start';
+
+            const bar = document.createElement('div');
+            bar.className = 'login-lang';
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'login-lang-btn';
+            // Always names the language it switches TO, so it is recognisable
+            // to someone who cannot read the one on screen.
+            btn.textContent = I.lang() === 'ar' ? I.t('lang.toEnglish') : I.t('lang.toArabic');
+            btn.addEventListener('click', function () {
+                I.setLang(I.lang() === 'ar' ? 'en' : 'ar');
+                // The choice is stored under the SAME key the portal reads, so
+                // it carries straight through the sign-in into the portal.
+                window.location.reload();
+            });
+            bar.appendChild(btn);
+            const card = byClass('login-card');
+            if (card) card.appendChild(bar);
+        })();
+
+        // Where to go after a successful sign-in (D-A3). The server names the
+        // home for the role (`redirect`: '/' for staff, '/instructor' for a
+        // teacher, '/manager' for a team manager — auth.homeForRole). A ?next=
+        // deep link (e.g. /r/<token>, /instructor?appt=1, /manager#todo) is
+        // honoured ONLY when it is a local path AND role-appropriate: a
+        // non-staff principal is CONTAINED in his own surface, and a staff
+        // member's next must be outside BOTH of them. Anything else — foreign,
+        // protocol-relative, or another principal's area — falls back to the
+        // server's redirect. This is auth.pathAllowedForRole's rule, read off
+        // the same surfaceOf() the manifest and the language used (A7), so the
+        // page can never send someone where the server would not.
+        function loginDest(data) {
+            const own = ROLE_SURFACE[data.role] || null;
+            const home = isLocalPath(data.redirect) ? data.redirect : (ROLE_HOME[data.role] || '/');
+            try {
+                const next = new URLSearchParams(window.location.search).get('next');
+                if (isLocalPath(next) && surfaceOf(next) === own) return next;
+            } catch (e) { /* ignore */ }
+            return home;
+        }
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            errorEl.textContent = '';
+            password.classList.remove('error');
+            username.classList.remove('error');
+            loginBtn.disabled = true;
+
+            try {
+                const res = await fetch('/api/admin/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username: username.value.trim(), password: password.value })
+                });
+                let data = null;
+                try { data = await res.json(); } catch (err) { /* not JSON */ }
+                // A non-JSON answer (a proxy's error page) never checked the
+                // credentials — report it as a connection problem, not as a
+                // wrong password.
+                if (!data) throw new Error('not JSON');
+                if (res.ok && data && data.success) {
+                    window.location.href = loginDest(data);
+                    return;
+                }
+                if (res.status === 403 && data && data.code === 'login_disabled') {
+                    // The password was RIGHT — the account is switched off, and
+                    // no red shake, because the credentials were not wrong.
+                    // ⚠ Run 22 — precedence: for a code we KNOW, our own wording
+                    // wins over data.error. This page knows which language the
+                    // reader chose and the server does not, so the server sends
+                    // the bilingual "<AR> / <EN>" form and we show the half he
+                    // asked for. On the STAFF door LT() returns the exact
+                    // English literal that was here before this run, so the
+                    // staff wording is unchanged.
+                    errorEl.textContent =
+                        LT('login.disabled', data.error || 'Your portal login has been turned off. Contact the office.');
+                } else {
+                    username.classList.add('error');
+                    password.classList.add('error');
+                    // 401 is the ONE refusal this page knows by heart — wrong
+                    // username or password — so on the teacher's door it is
+                    // shown in his language rather than in the server's English.
+                    // Any OTHER status (a 500, say) is an outcome we have no key
+                    // for, and the server's own words are the honest answer.
+                    errorEl.textContent = res.status === 401
+                        ? LT('login.invalid', (data && data.error) || 'Invalid username or password')
+                        : ((data && data.error) || LT('login.invalid', 'Invalid username or password'));
+                }
+                password.value = '';
+                password.focus();
+            } catch (err) {
+                errorEl.textContent = LT('login.connection', 'Connection error');
+            } finally {
+                loginBtn.disabled = false;
+            }
+        });
+    </script>
+</body>
+
+</html>
