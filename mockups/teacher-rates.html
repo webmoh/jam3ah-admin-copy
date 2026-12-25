@@ -4,33 +4,38 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Mockup — Accounting → Pricing → Teacher rates</title>
-<!-- MOCKUP ONLY. A stand-alone page showing the shape of Accounting → Pricing →
-     Teacher rates as the real platform draws it (teacher × number of students),
-     with adding a teacher and adding a package, and the margin view underneath.
-     Nothing here saves and nothing is wired into the panel.
-     Student prices = the platform's Pricing. Teacher rates = invented demo numbers. -->
+<!-- MOCKUP ONLY. Built from the platform's own manual (generated 2026-12-25):
+     - Accounting → Pricing = ONE table: first hour / additional hour by 1,2,3,4,5+ students,
+       5+ per student (manual p.653-656).
+     - A teacher is paid from his own profile rate, in one of three modes: one hourly rate /
+       by group size (5+ flat) / by bundle on top of a normal rate (p.333, 337-338), with a
+       real "Org takes 10% of monthly earnings" flag and a "Starts from" history (p.332-333).
+     This page adds the margin view the user asked for. Nothing here saves. -->
 <style>
-:root{--bg-primary:#0A0D1A;--bg-secondary:#101428;--bg-card:rgba(16,20,40,.7);--bg-input:rgba(16,20,40,.6);--border-default:rgba(155,163,194,.12);--border-focus:#2E3192;--accent-primary:#2E3192;--accent-light:#7B80D4;--accent-glow:rgba(46,49,146,.3);--text-primary:#F1F3F9;--text-secondary:#9BA3C2;--text-muted:#636D8C;--success-color:#22C55E;--error-color:#EF4136;--font-display:'Outfit',sans-serif;--font-body:'DM Sans',sans-serif;--radius-sm:8px;--radius-md:12px;--radius-lg:16px;--space-xs:4px;--space-sm:8px;--space-md:16px;--space-lg:24px;--space-xl:32px}
+:root{--bg-primary:#0A0D1A;--bg-secondary:#101428;--bg-card:rgba(16,20,40,.7);--border-default:rgba(155,163,194,.12);--text-primary:#F1F3F9;--text-secondary:#9BA3C2;--text-muted:#636D8C;--accent-primary:#2E3192;--font-display:'Outfit',sans-serif;--font-body:'DM Sans',sans-serif;--radius-sm:8px;--radius-md:12px;--space-sm:8px;--space-md:16px;--space-lg:24px}
 body{margin:0;background:var(--bg-primary);color:var(--text-primary);font-family:var(--font-body);padding:24px}
-.an-root{max-width:1220px;margin:0 auto}
-.mk-banner{display:flex;align-items:center;gap:10px;background:rgba(245,158,11,.10);border:1px solid rgba(245,158,11,.35);color:#FBBF24;border-radius:var(--radius-sm);padding:9px 14px;font-size:.82rem;margin-bottom:var(--space-md);font-family:var(--font-display);line-height:1.6}
-.mk-cell{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--text-primary);font-weight:500}
+.an-root{max-width:1240px;margin:0 auto}
+.mk-banner{display:flex;gap:10px;background:rgba(245,158,11,.10);border:1px solid rgba(245,158,11,.35);color:#FBBF24;border-radius:var(--radius-sm);padding:9px 14px;font-size:.82rem;margin-bottom:var(--space-md);font-family:var(--font-display);line-height:1.65}
+.mk-cell{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:500}
 .an-table td.mk-num,.an-table th.mk-num{text-align:right}
 .an-table th.mk-num{white-space:nowrap}
 .an-table tbody tr:hover td{background:rgba(155,163,194,.05)}
-.an-table td .an-input.num{width:88px;text-align:right}
-.an-table td .an-input.txt{width:100%;min-width:120px}
+.an-table td .an-input.num{width:84px;text-align:right}
+.an-table td .an-input.txt{width:100%;min-width:110px}
+.mk-rates{display:flex;gap:6px;align-items:flex-end;flex-wrap:wrap}
+.mk-r{display:flex;flex-direction:column;gap:2px;align-items:flex-start}
+.mk-r span{font-size:.62rem;color:var(--text-muted);font-family:var(--font-display);white-space:nowrap}
+.mk-r .an-input.num{width:72px}
 .mk-key{display:flex;gap:18px;flex-wrap:wrap;margin-top:var(--space-sm);font-size:.78rem;color:var(--text-muted)}
 .mk-key b{color:var(--text-secondary);font-weight:500}
-.mk-legend{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:var(--space-sm)}
-.mk-chip{font-size:.7rem;font-family:var(--font-display);padding:2px 8px;border-radius:999px;background:rgba(155,163,194,.15);color:var(--text-secondary)}
-.mk-sub{font-size:.72rem;color:var(--text-muted);display:block;margin-top:2px}
 .mk-good{color:#22C55E}
 .mk-toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 var(--space-sm)}
+.mk-chip{font-size:.7rem;font-family:var(--font-display);padding:2px 8px;border-radius:999px;background:rgba(155,163,194,.15);color:var(--text-secondary)}
+.mk-sub{font-size:.72rem;color:var(--text-muted);display:block;margin-top:2px}
 .mk-cards{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-md);margin-top:var(--space-md)}
-@media(max-width:820px){.mk-cards{grid-template-columns:1fr}}
+@media(max-width:860px){.mk-cards{grid-template-columns:1fr}}
 .mk-ex{background:var(--bg-card);border:1px solid var(--border-default);border-radius:var(--radius-md);padding:14px 16px}
-.mk-ex h4{margin:0 0 4px;font-family:var(--font-display);font-size:.92rem;color:var(--text-primary)}
+.mk-ex h4{margin:0 0 4px;font-family:var(--font-display);font-size:.92rem}
 .mk-ex .sub{font-size:.75rem;color:var(--text-muted);margin-bottom:10px}
 .mk-ex .row{display:flex;justify-content:space-between;font-size:.82rem;padding:5px 0;border-bottom:1px dashed rgba(155,163,194,.12)}
 .mk-ex .row:last-of-type{border-bottom:0;font-weight:600}
@@ -43,7 +48,7 @@ body{margin:0;background:var(--bg-primary);color:var(--text-primary);font-family
 <body>
 <div class="an-root">
 
-  <div class="mk-banner">⚠ MOCKUP — الشكل زي المنصة: Pricing ← Teacher rates = مدرس × عدد الطلاب، وسعر الساعة. ضفت فوقه «+ Teacher» و«+ Package» وكل الخانات قابلة للكتابة، وتحتها الجزء اللي بيحسب سعر الطالب وعمولة المدرس والهامش. مش متوصل بالقسم ومفيش أي حفظ. أسعار الطالب من Pricing الحقيقية، وأرقام المدرسين وهمية.</div>
+  <div class="mk-banner">⚠ MOCKUP — مبني على دليل المنصة (25 ديسمبر 2026). الحقيقة اللي في الدليل: Pricing فيه **جدول واحد** لسعر الطالب (أول ساعة / الساعة الإضافية لكل عدد طلاب، و5+ لكل طالب)، وعمولة المدرس بتتظبط على **بروفايله** بأنماط تلاتة (سعر واحد / حسب عدد الطلاب / حسب الباقة) + فلاج «Org takes 10% of monthly earnings». الجزء اللي تحت بيضيف حساب الهامش. مفيش أي حفظ.</div>
 
   <div class="an-head">
     <h2>Accounting</h2>
@@ -54,7 +59,7 @@ body{margin:0;background:var(--bg-primary);color:var(--text-primary);font-family
     </div>
   </div>
 
-  <div class="an-subtabs" id="anTabs">
+  <div class="an-subtabs">
     <button class="an-subtab">Payment links <span class="an-tag">AS IS</span></button>
     <button class="an-subtab">Lectures <span class="an-tag">NEW</span></button>
     <button class="an-subtab">Entries</button>
@@ -68,100 +73,72 @@ body{margin:0;background:var(--bg-primary);color:var(--text-primary);font-family
   </div>
 
   <div class="an-inner">
-    <button class="an-chip">Class prices</button>
-    <button class="an-chip active">Teacher rates</button>
+    <button class="an-chip active">Class prices</button>
+    <button class="an-chip">Teacher rates</button>
   </div>
 
-  <div class="an-strip">
-    <div class="an-stat"><b id="kTeachers">–</b><span>teachers with rates</span></div>
-    <div class="an-stat"><b>5</b><span>class sizes</span></div>
-    <div class="an-stat"><b id="kRate">–</b><span>teacher rate per hour (KWD)</span></div>
-    <div class="an-stat"><b id="kMargin">–</b><span>margin per hour: 1 student → a class of 5 (KWD)</span></div>
-  </div>
-
-  <div class="mk-toolbar">
-    <button class="an-btn primary" id="btnAddTeacher">+ Teacher</button>
-    <button class="an-btn" id="btnAddPackage">+ Package</button>
-    <span class="mk-chip">Each cell = the teacher's rate per hour (KWD)</span>
-  </div>
-
-  <div class="an-tablewrap">
-    <table class="an-table" id="mkRates">
-      <thead>
-        <tr>
-          <th>Teacher</th>
-          <th class="mk-num">1 student</th>
-          <th class="mk-num">2 students</th>
-          <th class="mk-num">3 students</th>
-          <th class="mk-num">4 students</th>
-          <th class="mk-num">5+ students</th>
-          <th></th>
-        </tr>
-      </thead>
-      <tbody id="mkRows"></tbody>
-    </table>
-  </div>
-  <p class="an-note">KWD per hour, paid in full. The 10% commission flag is ignored.</p>
-
-  <div class="an-btnrow">
-    <button class="an-btn primary">Save</button>
-    <button class="an-btn">Discard changes</button>
-  </div>
-  <p class="an-note">New prices and rates apply from the moment you save. Recorded classes keep their numbers.</p>
-
-  <div class="an-card" style="margin-top:var(--space-lg)">
-    <h3>Packages — Class prices → the package list</h3>
+  <div class="an-card">
+    <h3>Class prices — what the student pays, by class size</h3>
     <div class="an-tablewrap" style="margin-bottom:0">
-      <table class="an-table" id="mkPkg">
-        <thead>
-          <tr>
-            <th>Package</th>
-            <th class="mk-num">Hours</th>
-            <th class="mk-num">Bundle price (KWD)</th>
-            <th class="mk-num">Student pays / hour</th>
-            <th class="mk-num">Teacher takes / hour<br><span class="mk-sub">1 student</span></th>
-            <th class="mk-num">Margin / hour<br><span class="mk-sub">1 student</span></th>
-          </tr>
-        </thead>
-        <tbody id="mkPkgRows"></tbody>
+      <table class="an-table" id="mkPrices">
+        <thead><tr><th>Students</th><th class="mk-num">First hour (KWD)</th><th class="mk-num">Each additional hour (KWD)</th><th class="mk-num">1-hour class</th></tr></thead>
+        <tbody id="mkPriceRows"></tbody>
       </table>
     </div>
-    <p class="an-note" style="margin:var(--space-md) 0 0">A package sells hours up front at one price per hour; the teacher is still paid by the class size of the session, so the package does not change the teacher's rate — it only sets what the student paid for that hour.</p>
+    <p class="an-note" style="margin:var(--space-md) 0 0">5+ is <b>per student</b>: the class collects the price once for every student. A class under an hour is charged by the minute at the first-hour price. Save pricing — changes affect <b>future bookings only</b>; every class keeps a copy of the prices it was booked with.</p>
+  </div>
+
+  <div class="an-card" style="margin-top:var(--space-lg)">
+    <h3>Teacher rates — how each teacher is paid per hour</h3>
+    <div class="mk-toolbar">
+      <button class="an-btn primary" id="btnAddTeacher">+ Teacher</button>
+      <button class="an-btn" id="btnAddBundle">+ Package</button>
+      <span class="mk-chip">KWD per hour, paid in full</span>
+    </div>
+    <div class="an-tablewrap" style="margin-bottom:0">
+      <table class="an-table" id="mkRates">
+        <thead><tr><th>Teacher</th><th>How he is paid</th><th>Rate (KWD / hour)</th><th class="mk-num">10% cut</th><th>Since</th></tr></thead>
+        <tbody id="mkRateRows"></tbody>
+      </table>
+    </div>
+    <p class="an-note" style="margin:var(--space-md) 0 0">The platform sets this on the teacher's profile: <b>Hourly rate</b> (one rate for every class) · <b>Depends on group size</b> (a rate for 1, 2, 3, 4 students and a flat rate for 5+) · <b>Depends on the bundle</b> (a rate per bundle's hours, on top of a normal rate). A managed teacher's classes are paid to his manager at the manager's rates. Every change has a start date: a class is paid at the terms in force when it started.</p>
   </div>
 
   <div class="an-card" style="margin-top:var(--space-lg)">
     <h3>What each hour earns — student price, teacher rate and margin, by class size</h3>
     <div class="an-tablewrap" style="margin-bottom:0">
       <table class="an-table" id="mkEarn">
-        <thead>
-          <tr>
-            <th>Class size</th>
-            <th class="mk-num">Student pays<br>first hour</th>
-            <th class="mk-num">Student pays<br>each extra hour</th>
-            <th class="mk-num">Teacher takes<br>per hour</th>
-            <th class="mk-num">Margin<br>first hour</th>
-            <th class="mk-num">Margin<br>each extra hour</th>
-          </tr>
-        </thead>
+        <thead><tr><th>Class size</th><th class="mk-num">Student pays<br>first hour</th><th class="mk-num">Student pays<br>each extra hour</th><th class="mk-num">Teacher takes<br>per hour</th><th class="mk-num">Margin<br>first hour</th><th class="mk-num">Margin<br>each extra hour</th><th class="mk-num">Teacher net<br>after the 10% cut</th></tr></thead>
         <tbody id="mkEarnRows"></tbody>
       </table>
     </div>
-    <p class="an-note" style="margin:var(--space-md) 0 0">For 1–4 students the price is for the whole class. At 5+ the price is <b>per student</b>, so the class collects it once for every student in the room while the teacher still takes one hourly rate — that is why the last two rows jump. The numbers here follow whatever you type above.</p>
+    <p class="an-note" style="margin:var(--space-md) 0 0">For 1–4 students the price is for the whole class; at 5+ it is per student, so the class collects it once for every student while the teacher still takes one hourly rate. The teacher's figure is the range across the teachers who have a rate for that size. The 10% cut is taken on the teacher's <b>month</b>, not on one hour, so the last column is what one hour leaves him after that cut — the real deduction lands on his monthly total in Payroll.</p>
+  </div>
+
+  <div class="an-card" style="margin-top:var(--space-lg)">
+    <h3>Packages — sold up front, priced per hour</h3>
+    <div class="an-tablewrap" style="margin-bottom:0">
+      <table class="an-table" id="mkPkg">
+        <thead><tr><th>Package</th><th class="mk-num">Hours</th><th class="mk-num">Bundle price</th><th class="mk-num">Student pays / hour</th><th class="mk-num">Teacher rate on this bundle</th><th class="mk-num">Margin / hour</th></tr></thead>
+        <tbody id="mkPkgRows"></tbody>
+      </table>
+    </div>
+    <p class="an-note" style="margin:var(--space-md) 0 0">A bundle rate only exists for a teacher on <b>Depends on the bundle</b>; a bundle left blank pays his normal rate. A teacher on group-size rates is paid the same on a bundle as on a one-off class.</p>
   </div>
 
   <div class="mk-cards">
     <div class="mk-ex">
       <h4>One hour, 3 students, Teacher One</h4>
-      <div class="sub">Group class, first hour</div>
+      <div class="sub">Group-size rates · no 10% cut</div>
       <div class="row"><span>Student pays (whole class)</span><span id="ex1p">–</span></div>
       <div class="row"><span>Teacher rate</span><span id="ex1t">–</span></div>
       <div class="row"><span>Margin</span><span id="ex1m">–</span></div>
       <div class="tot" id="ex1n">–</div>
     </div>
     <div class="mk-ex">
-      <h4>One hour, 5 students, Teacher One</h4>
-      <div class="sub">Group class, first hour, priced per student</div>
-      <div class="row"><span>Student pays (5 × 9.000)</span><span id="ex2p">–</span></div>
+      <h4>One hour, 5 students, Teacher Two</h4>
+      <div class="sub">Group-size rates · 10% cut on</div>
+      <div class="row"><span>Student pays (5 × per-student price)</span><span id="ex2p">–</span></div>
       <div class="row"><span>Teacher rate</span><span id="ex2t">–</span></div>
       <div class="row"><span>Margin</span><span id="ex2m">–</span></div>
       <div class="tot" id="ex2n">–</div>
@@ -169,182 +146,213 @@ body{margin:0;background:var(--bg-primary);color:var(--text-primary);font-family
   </div>
 
   <div class="mk-key" style="margin-top:var(--space-lg)">
-    <span><b>Class prices</b> — 1 student 17.000 first / 15.000 extra · 2 students 30.000 / 24.000 · 3 students 39.000 / 33.000 · 4 students 44.000 / 40.000 · 5+ per student 9.000 / 10.000</span>
-    <span><b>Adding</b> — «+ Teacher» adds a row (a teacher with no rates shows "No rates yet"); «+ Package» adds a package with its own name, hours and price.</span>
-    <span><b>Recorded classes</b> keep the numbers they were recorded with, so a new rate never rewrites history.</span>
+    <span><b>Class prices</b> — the platform's own table (1 student 17/15 · 2 students 30/24 · 3 students 39/33 · 4 students 44/40 · 5+ per student 9/10).</span>
+    <span><b>Adding</b> — «+ Teacher» adds a row here; on the platform a teacher is added in Teachers and his rates are set on his profile. «+ Package» adds a bundle, which appears as a rate box for the teachers paid by bundle.</span>
+    <span><b>Recorded classes</b> keep the numbers they were booked and taught with.</span>
   </div>
 </div>
-
 <script>
-/* Teacher rates: invented demo numbers, one column per class size. Teacher Three
-   has no rates yet on purpose — that is the empty state the panel shows. */
+/* Prices: the platform's own Accounting → Pricing table.
+   Teacher rates: invented demo numbers, in the platform's three modes. */
+var PRICES = [
+  { label: '1 student',  n: 1, first: 17, add: 15 },
+  { label: '2 students', n: 2, first: 30, add: 24 },
+  { label: '3 students', n: 3, first: 39, add: 33 },
+  { label: '4 students', n: 4, first: 44, add: 40 },
+  { label: '5+ students (per student)', n: 5, first: 9, add: 10 }
+];
+var BUNDLES = [
+  { name: 'Quick support', hours: 2,  price: 32 },
+  { name: 'Focus',         hours: 4,  price: 62 },
+  { name: 'Progress',      hours: 8,  price: 120 },
+  { name: 'Custom plan',   hours: 20, price: 250 }
+];
 var TEACHERS = [
-  { name: 'Teacher One',   rates: [9.00, 8.50, 8.00, 8.00, 7.00] },
-  { name: 'Teacher Two',   rates: [10.00, 10.00, 9.00, 9.00, 8.00] },
-  { name: 'Teacher Three', rates: [null, null, null, null, null] },
-  { name: 'Teacher Four',  rates: [8.50, 8.00, 7.50, 7.50, 6.50] }
-];
-
-/* Accounting → Pricing → Class prices (the platform's own numbers). */
-var GROUPS = [
-  { label: '1 student',  students: 1, first: 17.00, add: 15.00 },
-  { label: '2 students', students: 2, first: 30.00, add: 24.00 },
-  { label: '3 students', students: 3, first: 39.00, add: 33.00 },
-  { label: '4 students', students: 4, first: 44.00, add: 40.00 },
-  { label: '5+ students (per student)', students: 5, first: 9.00, add: 10.00 }
-];
-
-var PACKAGES = [
-  { name: 'Quick support', hours: 2,  price: 32.00 },
-  { name: 'Focus',         hours: 4,  price: 62.00 },
-  { name: 'Progress',      hours: 8,  price: 120.00 },
-  { name: 'Custom plan',   hours: 20, price: 250.00 }
+  { name: 'Teacher One',   mode: 'group',  hourly: null, group: [9, 8.5, 8, 8, 7], bundle: {}, cut: false, since: '04 Oct 2026' },
+  { name: 'Teacher Two',   mode: 'group',  hourly: null, group: [10, 10, 9, 9, 8], bundle: {}, cut: true,  since: '11 Oct 2026' },
+  { name: 'Teacher Three', mode: 'hourly', hourly: null, group: [null, null, null, null, null], bundle: {}, cut: false, since: '' },
+  { name: 'Teacher Four',  mode: 'bundle', hourly: 6.5,  group: [null, null, null, null, null],
+    bundle: { 'Quick support': 7.5, 'Focus': 7, 'Progress': 6.5, 'Custom plan': 6 }, cut: false, since: '02 Nov 2026' }
 ];
 
 function kwd(n) { return Number(n).toFixed(3); }
-function rated() { return TEACHERS.filter(function (t) { return t.rates.some(function (r) { return r != null; }); }); }
-function range(vals) { return { lo: Math.min.apply(null, vals), hi: Math.max.apply(null, vals) }; }
-function rateRange(i) { var v = rated().map(function (t) { return t.rates[i]; }); return v.length ? range(v) : null; }
-
-/* ── teacher × class size, the platform's table, editable ── */
-function renderRates() {
-  var rows = document.getElementById('mkRows');
-  rows.innerHTML = '';
-  TEACHERS.forEach(function (t, ti) {
-    var tr = document.createElement('tr');
-    var td = document.createElement('td');
-    var nm = document.createElement('input');
-    nm.className = 'an-input txt'; nm.type = 'text'; nm.value = t.name;
-    nm.addEventListener('input', function () { t.name = nm.value; });
-    td.appendChild(nm); tr.appendChild(td);
-    t.rates.forEach(function (r, i) {
-      var cell = document.createElement('td');
-      cell.className = 'mk-num';
-      var inp = document.createElement('input');
-      inp.className = 'an-input num'; inp.type = 'number'; inp.step = '0.001'; inp.min = '0';
-      inp.value = r == null ? '' : r;
-      inp.addEventListener('input', function () { t.rates[i] = inp.value === '' ? null : parseFloat(inp.value); recompute(); });
-      cell.appendChild(inp); tr.appendChild(cell);
-    });
-    var st = document.createElement('td');
-    if (t.rates.every(function (r) { return r == null; })) st.innerHTML = '<span class="an-badge warn">No rates yet</span>';
-    tr.appendChild(st);
-    rows.appendChild(tr);
-  });
+function range(v) { return v.length ? { lo: Math.min.apply(null, v), hi: Math.max.apply(null, v) } : null; }
+function rng(lo, hi) { return lo === hi ? kwd(lo) : kwd(lo) + ' – ' + kwd(hi); }
+/* What this teacher is paid for one hour of a class of size i (0..4). */
+function rateFor(t, i) {
+  if (t.mode === 'hourly') return t.hourly;
+  if (t.mode === 'group') return t.group[i];
+  return t.hourly;                       /* bundle mode: the normal rate prices a one-off class */
+}
+function numInput(val, onchange, w) {
+  var i = document.createElement('input');
+  i.className = 'an-input num'; i.type = 'number'; i.step = '0.001'; i.min = '0';
+  i.value = (val == null ? '' : val);
+  i.addEventListener('input', function () { onchange(i.value === '' ? null : parseFloat(i.value)); });
+  return i;
+}
+function label(text, node) {
+  var w = document.createElement('div'); w.className = 'mk-r';
+  var s = document.createElement('span'); s.textContent = text;
+  w.appendChild(s); w.appendChild(node); return w;
 }
 
-/* ── packages, editable, with a new one on demand ── */
-function renderPkgs() {
-  var tb = document.getElementById('mkPkgRows');
-  tb.innerHTML = '';
-  PACKAGES.forEach(function (p) {
+/* ── Class prices ── */
+function renderPrices() {
+  var tb = document.getElementById('mkPriceRows'); tb.innerHTML = '';
+  PRICES.forEach(function (p) {
     var tr = document.createElement('tr');
-    var tdName = document.createElement('td');
-    var nm = document.createElement('input');
-    nm.className = 'an-input txt'; nm.type = 'text'; nm.value = p.name;
-    nm.addEventListener('input', function () { p.name = nm.value; });
-    tdName.appendChild(nm); tr.appendChild(tdName);
-
-    var tdPer = document.createElement('td'); tdPer.className = 'mk-num mk-cell';
-    var tdTake = document.createElement('td'); tdTake.className = 'mk-num mk-cell';
-    var tdMar = document.createElement('td'); tdMar.className = 'mk-num mk-cell mk-good';
-    var derived = { per: tdPer, take: tdTake, mar: tdMar };
-    function refresh() {
-      var per = p.hours > 0 ? p.price / p.hours : 0;
-      var t1 = rateRange(0);
-      var blank = !(p.price > 0) || !(p.hours > 0);
-      derived.per.textContent = blank ? '—' : kwd(per);
-      derived.take.textContent = t1 ? kwd(t1.lo) + ' – ' + kwd(t1.hi) : '—';
-      derived.mar.textContent = (blank || !t1) ? '—' : kwd(per - t1.hi) + ' – ' + kwd(per - t1.lo);
-    }
-
-    [['hours', 'Hours', 1], ['price', 'Bundle price', 0.001]].forEach(function (f) {
-      var td = document.createElement('td'); td.className = 'mk-num';
-      var inp = document.createElement('input');
-      inp.className = 'an-input num'; inp.type = 'number'; inp.step = String(f[2]); inp.min = '0';
-      inp.value = p[f[0]];
-      inp.addEventListener('input', function () { p[f[0]] = inp.value === '' ? 0 : parseFloat(inp.value); refresh(); });
-      td.appendChild(inp); tr.appendChild(td);
-    });
-
-    tr.appendChild(tdPer); tr.appendChild(tdTake); tr.appendChild(tdMar);
-    refresh();
+    var td0 = document.createElement('td'); td0.innerHTML = '<strong>' + p.label + '</strong>'; tr.appendChild(td0);
+    var c1 = document.createElement('td'); c1.className = 'mk-num'; c1.appendChild(numInput(p.first, function (v) { p.first = v; renderEarn(); renderPkg(); })); tr.appendChild(c1);
+    var c2 = document.createElement('td'); c2.className = 'mk-num'; c2.appendChild(numInput(p.add, function (v) { p.add = v; renderEarn(); })); tr.appendChild(c2);
+    var c3 = document.createElement('td'); c3.className = 'mk-num mk-cell';
+    c3.textContent = p.first == null ? '—' : kwd(p.n > 4 ? p.first * p.n : p.first) + (p.n > 4 ? ' (5 × ' + kwd(p.first) + ')' : '');
+    tr.appendChild(c3);
     tb.appendChild(tr);
   });
 }
 
-/* ── earnings by class size, recomputed from the table above ── */
-function recompute() {
-  var earn = document.getElementById('mkEarnRows');
-  earn.innerHTML = '';
-  GROUPS.forEach(function (g, i) {
-    var take = rateRange(i);
+/* ── Teacher rates ── */
+function renderRates() {
+  var tb = document.getElementById('mkRateRows'); tb.innerHTML = '';
+  TEACHERS.forEach(function (t) {
     var tr = document.createElement('tr');
-    var html = '<td><strong>' + g.label + '</strong></td>' +
-      '<td class="mk-num mk-cell">' + kwd(g.first) + '</td>' +
-      '<td class="mk-num mk-cell">' + kwd(g.add) + '</td>';
-    if (!take) {
-      html += '<td class="mk-num mk-cell">–</td><td class="mk-num mk-cell">–</td><td class="mk-num mk-cell">–</td>';
+    var tdName = document.createElement('td');
+    var nm = document.createElement('input'); nm.className = 'an-input txt'; nm.value = t.name;
+    nm.addEventListener('input', function () { t.name = nm.value; });
+    tdName.appendChild(nm); tr.appendChild(tdName);
+
+    var tdMode = document.createElement('td');
+    var sel = document.createElement('select'); sel.className = 'an-input';
+    [['hourly', 'Hourly rate'], ['group', 'Depends on group size'], ['bundle', 'Depends on the bundle']].forEach(function (o) {
+      var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1];
+      if (t.mode === o[0]) op.selected = true; sel.appendChild(op);
+    });
+    sel.addEventListener('change', function () { t.mode = sel.value; renderRates(); renderEarn(); renderPkg(); });
+    tdMode.appendChild(sel); tr.appendChild(tdMode);
+
+    var tdRate = document.createElement('td');
+    var box = document.createElement('div'); box.className = 'mk-rates';
+    if (t.mode === 'hourly') {
+      box.appendChild(label('KWD/h', numInput(t.hourly, function (v) { t.hourly = v; renderEarn(); renderPkg(); })));
+    } else if (t.mode === 'group') {
+      ['1', '2', '3', '4', '5+'].forEach(function (lb, i) {
+        box.appendChild(label(lb, numInput(t.group[i], function (v) { t.group[i] = v; renderEarn(); renderPkg(); })));
+      });
     } else {
-      html += '<td class="mk-num mk-cell">' + kwd(take.lo) + ' – ' + kwd(take.hi) + '</td>' +
-        '<td class="mk-num mk-cell mk-good">' + kwd(g.first - take.hi) + ' – ' + kwd(g.first - take.lo) + '</td>' +
-        '<td class="mk-num mk-cell mk-good">' + kwd(g.add - take.hi) + ' – ' + kwd(g.add - take.lo) + '</td>';
+      box.appendChild(label('normal', numInput(t.hourly, function (v) { t.hourly = v; renderEarn(); renderPkg(); })));
+      BUNDLES.forEach(function (b) {
+        box.appendChild(label(b.name.split(' ')[0], numInput(t.bundle[b.name], function (v) {
+          if (v == null) delete t.bundle[b.name]; else t.bundle[b.name] = v;
+          renderPkg();
+        })));
+      });
     }
-    tr.innerHTML = html;
-    earn.appendChild(tr);
+    tdRate.appendChild(box); tr.appendChild(tdRate);
+
+    var tdCut = document.createElement('td'); tdCut.className = 'mk-num';
+    var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!t.cut;
+    cb.addEventListener('change', function () { t.cut = cb.checked; renderEarn(); });
+    tdCut.appendChild(cb); tr.appendChild(tdCut);
+
+    var tdSince = document.createElement('td');
+    var sn = document.createElement('input'); sn.className = 'an-input txt'; sn.value = t.since || '';
+    sn.addEventListener('input', function () { t.since = sn.value; });
+    tdSince.appendChild(sn); tr.appendChild(tdSince);
+
+    tb.appendChild(tr);
   });
-  /* the 5+ class as a whole, to show the multiplication */
-  var g = GROUPS[4], take = rateRange(4), n = g.students;
-  var tr = document.createElement('tr');
-  var html = '<td><strong>5+ students — a class of ' + n + '</strong><span class="mk-sub">price × ' + n + ', one teacher rate</span></td>' +
-    '<td class="mk-num mk-cell">' + kwd(g.first * n) + '</td>' +
-    '<td class="mk-num mk-cell">' + kwd(g.add * n) + '</td>';
-  if (!take) {
-    html += '<td class="mk-num mk-cell">–</td><td class="mk-num mk-cell">–</td><td class="mk-num mk-cell">–</td>';
-  } else {
-    html += '<td class="mk-num mk-cell">' + kwd(take.lo) + ' – ' + kwd(take.hi) + '</td>' +
-      '<td class="mk-num mk-cell mk-good">' + kwd(g.first * n - take.hi) + ' – ' + kwd(g.first * n - take.lo) + '</td>' +
-      '<td class="mk-num mk-cell mk-good">' + kwd(g.add * n - take.hi) + ' – ' + kwd(g.add * n - take.lo) + '</td>';
+}
+
+/* ── Margin by class size ── */
+function renderEarn() {
+  var tb = document.getElementById('mkEarnRows'); tb.innerHTML = '';
+  function row(labelHtml, idx, priceFirst, priceAdd) {
+    var takes = [], nets = [];
+    TEACHERS.forEach(function (t) {
+      var r = rateFor(t, idx);
+      if (r == null) return;
+      takes.push(r); nets.push(t.cut ? r * 0.9 : r);
+    });
+    var tr = document.createElement('tr');
+    var tk = range(takes), nt = range(nets);
+    var html = '<td>' + labelHtml + '</td>' +
+      '<td class="mk-num mk-cell">' + (priceFirst == null ? '—' : kwd(priceFirst)) + '</td>' +
+      '<td class="mk-num mk-cell">' + (priceAdd == null ? '—' : kwd(priceAdd)) + '</td>';
+    if (!tk) html += '<td class="mk-num">—</td><td class="mk-num">—</td><td class="mk-num">—</td><td class="mk-num">—</td>';
+    else html += '<td class="mk-num mk-cell">' + rng(tk.lo, tk.hi) + '</td>' +
+      '<td class="mk-num mk-cell mk-good">' + rng(priceFirst - tk.hi, priceFirst - tk.lo) + '</td>' +
+      '<td class="mk-num mk-cell mk-good">' + rng(priceAdd - tk.hi, priceAdd - tk.lo) + '</td>' +
+      '<td class="mk-num mk-cell">' + rng(nt.lo, nt.hi) + '</td>';
+    tr.innerHTML = html; tb.appendChild(tr);
   }
-  tr.innerHTML = html;
-  earn.appendChild(tr);
+  PRICES.slice(0, 4).forEach(function (p, i) {
+    row('<strong>' + p.label + '</strong>', i, p.first, p.add);
+  });
+  var p5 = PRICES[4];
+  row('<strong>5+ students (per student)</strong>', 4, p5.first, p5.add);
+  row('<strong>5+ — a class of 5</strong><span class="mk-sub">price × 5, one teacher rate</span>', 4, p5.first * 5, p5.add * 5);
+}
 
-  /* KPI strip */
-  var allRates = [].concat.apply([], rated().map(function (t) { return t.rates.filter(function (r) { return r != null; }); }));
-  var rr = range(allRates);
-  document.getElementById('kTeachers').textContent = rated().length + ' / ' + TEACHERS.length;
-  document.getElementById('kRate').textContent = kwd(rr.lo) + ' – ' + kwd(rr.hi);
-  var m1 = rateRange(0), m5 = rateRange(4);
-  document.getElementById('kMargin').textContent = (m1 && m5)
-    ? kwd(GROUPS[0].first - m1.hi) + ' → ' + kwd(GROUPS[4].first * 5 - m5.lo) : '–';
+/* ── Bundles ── */
+function renderPkg() {
+  var tb = document.getElementById('mkPkgRows'); tb.innerHTML = '';
+  BUNDLES.forEach(function (b) {
+    var tr = document.createElement('tr');
+    var tdN = document.createElement('td');
+    var nm = document.createElement('input'); nm.className = 'an-input txt'; nm.value = b.name;
+    nm.addEventListener('input', function () { b.name = nm.value; });
+    tdN.appendChild(nm); tr.appendChild(tdN);
+    var tdH = document.createElement('td'); tdH.className = 'mk-num';
+    tdH.appendChild(numInput(b.hours, function (v) { b.hours = v || 0; renderPkg(); })); tr.appendChild(tdH);
+    var tdP = document.createElement('td'); tdP.className = 'mk-num';
+    tdP.appendChild(numInput(b.price, function (v) { b.price = v || 0; renderPkg(); })); tr.appendChild(tdP);
 
-  /* worked examples, first teacher that has rates */
-  var t = rated()[0];
-  if (t) {
-    document.getElementById('ex1p').textContent = kwd(GROUPS[2].first);
-    document.getElementById('ex1t').textContent = kwd(t.rates[2]);
-    document.getElementById('ex1m').textContent = kwd(GROUPS[2].first - t.rates[2]);
-    document.getElementById('ex1n').textContent = 'Same hour at 1 student: margin ' + kwd(GROUPS[0].first - t.rates[0]);
-    document.getElementById('ex2p').textContent = kwd(GROUPS[4].first * 5);
-    document.getElementById('ex2t').textContent = kwd(t.rates[4]);
-    document.getElementById('ex2m').textContent = kwd(GROUPS[4].first * 5 - t.rates[4]);
-    document.getElementById('ex2n').textContent = 'Same hour at 1 student: margin ' + kwd(GROUPS[0].first - t.rates[0]);
-  }
+    var per = b.hours > 0 ? b.price / b.hours : null;
+    var tdPer = document.createElement('td'); tdPer.className = 'mk-num mk-cell';
+    tdPer.textContent = (b.price > 0 && per) ? kwd(per) : '—'; tr.appendChild(tdPer);
 
-  renderPkgs();
+    var rates = [];
+    TEACHERS.forEach(function (t) {
+      if (t.mode === 'bundle') { var r = t.bundle[b.name]; rates.push(r == null ? t.hourly : r); }
+      else if (t.mode === 'hourly') rates.push(t.hourly);
+    });
+    var rr = range(rates.filter(function (x) { return x != null; }));
+    var tdR = document.createElement('td'); tdR.className = 'mk-num mk-cell';
+    tdR.textContent = rr ? rng(rr.lo, rr.hi) : '—'; tr.appendChild(tdR);
+    var tdM = document.createElement('td'); tdM.className = 'mk-num mk-cell mk-good';
+    tdM.textContent = (rr && per) ? rng(per - rr.hi, per - rr.lo) : '—'; tr.appendChild(tdM);
+    tb.appendChild(tr);
+  });
+}
+
+/* ── worked examples ── */
+function renderExamples() {
+  var t1 = TEACHERS[0], t2 = TEACHERS[1];
+  var p3 = PRICES[2], p5 = PRICES[4];
+  var r1 = rateFor(t1, 2), r2 = rateFor(t2, 4);
+  document.getElementById('ex1p').textContent = kwd(p3.first);
+  document.getElementById('ex1t').textContent = kwd(r1);
+  document.getElementById('ex1m').textContent = kwd(p3.first - r1);
+  document.getElementById('ex1n').textContent = 'Same hour at 1 student: margin ' + kwd(PRICES[0].first - rateFor(t1, 0));
+  document.getElementById('ex2p').textContent = kwd(p5.first * 5);
+  document.getElementById('ex2t').textContent = kwd(r2);
+  document.getElementById('ex2m').textContent = kwd(p5.first * 5 - r2);
+  document.getElementById('ex2n').textContent = 'After the 10% cut he nets ' + kwd(r2 * 0.9) + ' for the hour · margin stays ' + kwd(p5.first * 5 - r2);
 }
 
 document.getElementById('btnAddTeacher').addEventListener('click', function () {
-  TEACHERS.push({ name: 'Teacher ' + (TEACHERS.length + 1), rates: [null, null, null, null, null] });
-  renderRates(); recompute();
+  TEACHERS.push({ name: 'Teacher ' + (TEACHERS.length + 1), mode: 'group', hourly: null,
+    group: [null, null, null, null, null], bundle: {}, cut: false, since: '' });
+  renderRates(); renderEarn(); renderPkg();
 });
-document.getElementById('btnAddPackage').addEventListener('click', function () {
-  PACKAGES.push({ name: 'New package', hours: 1, price: 0 });
-  renderPkgs();
+document.getElementById('btnAddBundle').addEventListener('click', function () {
+  BUNDLES.push({ name: 'New package', hours: 1, price: 0 });
+  renderRates(); renderPkg();
 });
 
-renderRates();
-recompute();
+function renderAll() { renderPrices(); renderRates(); renderEarn(); renderPkg(); renderExamples(); }
+renderAll();
 </script>
 </body>
 </html>
