@@ -65,7 +65,9 @@
             trial: false,
             no_show: false,
             len_state: 'ok',
-            room_kind: 'meet'
+            room_kind: 'meet',
+            created_at: starts,
+            ends_at: new Date(new Date(starts).getTime() + 60 * 60000).toISOString().replace('.000Z', 'Z')
         };
         if (extra) for (var k in extra) a[k] = extra[k];
         return a;
@@ -189,8 +191,48 @@
         }
     };
 
-    // ── Routing table: path (no leading /api/, no query) → canned body ───────
-    var ROUTES = {
+    // ── What the demo layer answers ──────────────────────────────────────────
+    // Lists, one record by id, that record's sub-resources, and the small
+    // writes the panels make (assign, status, notes, patches). Everything else
+    // — files, exports, anything not listed — still goes to the real fetch and
+    // fails exactly as it did before.
+    function json(body, status) {
+        return Promise.resolve(new Response(JSON.stringify(body), {
+            status: status || 200,
+            headers: { 'Content-Type': 'application/json' }
+        }));
+    }
+    function merge(base, extra) {
+        var o = {}, k;
+        for (k in base) o[k] = base[k];
+        for (k in extra) if (o[k] === undefined) o[k] = extra[k];
+        return o;
+    }
+    function byId(list, id) {
+        for (var i = 0; i < list.length; i++) if (String(list[i].id) === String(id)) return list[i];
+        return null;
+    }
+    function phoneOf(name) {
+        var s = STUDENTS.filter(function (x) { return x.name === name; })[0];
+        return s ? s.phone : '';
+    }
+    function apptsOf(name) {
+        return APPOINTMENTS.filter(function (a) { return a.student_name === name; });
+    }
+    function nextId(list) {
+        var n = 0;
+        list.forEach(function (x) { var v = parseInt(x.id, 10); if (!isNaN(v) && v > n) n = v; });
+        return n + 1;
+    }
+    function readBody(init) {
+        try {
+            if (!init || init.body == null) return null;
+            if (typeof init.body === 'string') return JSON.parse(init.body);
+            return null;
+        } catch (_) { return null; }
+    }
+
+    var LISTS = {
         'stats': STATS,
         'dashboard': DASH,
         'submissions': SUBMISSIONS,
@@ -202,27 +244,178 @@
         'teachers': TEACHERS
     };
 
+    var COLLECTIONS = {
+        'submissions': SUBMISSIONS,
+        'appointments': APPOINTMENTS,
+        'customers': CUSTOMERS,
+        'students': STUDENTS,
+        'teachers': TEACHERS,
+        'session-requests': PIPELINE
+    };
+
+    // One record, as its panel expects to open it: the list row plus the parts
+    // only the detail view reads (files, activity, the student's sessions…).
+    var DETAIL = {
+        'submissions': function (s) {
+            return merge(s, {
+                assigned_admin_id: s.assigned_name ? 1 : null,
+                participants: [],
+                files: [],
+                appointments: apptsOf(s.full_name),
+                activities: [{
+                    type: 'status', from_status: 'new', to_status: s.status,
+                    created_at: s.created_at, author: s.assigned_name || 'Staff A'
+                }]
+            });
+        },
+        'session-requests': function (r) {
+            return merge(r, {
+                files: [], notes: [], candidates: [],
+                round: { id: null, status: 'none', candidates: [] }
+            });
+        },
+        'appointments': function (a) {
+            var t = TEACHERS.filter(function (x) { return x.name === a.teacher_name; })[0];
+            var c = CUSTOMERS.filter(function (x) { return x.name === a.student_name; })[0];
+            return merge(a, {
+                student_whatsapp: phoneOf(a.student_name),
+                teacher_phone: t ? t.phone : '',
+                teacher_id: t ? t.id : null,
+                customer_id: c ? c.id : null,
+                submission_id: null,
+                audit: [], charge_entries: [], external_links: [], recording_links: [],
+                payment_links: [], extra_hours: [], payments: [], activities: [],
+                notes: '', discount: null, updated_at: a.created_at,
+                hours: 1, price_kwd: a.charge_kwd || 0
+            });
+        },
+        'customers': function (c) {
+            return merge(c, {
+                appointments: apptsOf(c.name),
+                subjects: [], teachers: [], subscriptions: [], submissions: [],
+                external_recordings: [], pools: [], activities: [], bundles: [], payments: [], tags: [],
+                notes: c.notes || '',
+                granted_hours: c.balance_hours || 0, used_hours: 0,
+                attended_hours: 0, crm_attended_hours: 0,
+                app_account: null,
+                credit: { balance_kwd: c.balance_kwd, balance_hours: c.balance_hours }
+            });
+        },
+        'students': function (s) {
+            return merge(s, { university: '', has_password: false, portal: null });
+        },
+        'teachers': function (t) {
+            var mine = APPOINTMENTS.filter(function (a) { return a.teacher_name === t.name; });
+            return merge(t, {
+                created_at: t.created_at || t.hours_set_at || '2026-10-04T09:00:00Z',
+                reviews: [], availability: [], ratings: [], contract: {}, cv: null,
+                team: [], contract_deliveries: [], rate_history: { rows: [] },
+                upcoming: mine.filter(function (a) { return a.status === 'scheduled'; }),
+                history: mine.filter(function (a) { return a.status !== 'scheduled'; })
+            });
+        }
+    };
+
+    // A sub-resource read: the shapes the panels ask for by name.
+    var SUB = {
+        'files': [], 'notes': [], 'tags': [], 'reviews': [], 'candidates': [],
+        'bundles': [], 'payments': [], 'availability': [], 'appointments': [],
+        'round/candidates': [], 'files/1': []
+    };
+    function subBody(collection, item, sub) {
+        if (Object.prototype.hasOwnProperty.call(SUB, sub)) return SUB[sub];
+        if (sub === 'credit') return { balance_kwd: item.balance_kwd || 0, balance_hours: item.balance_hours || 0 };
+        if (sub === 'login') return { has_portal_login: !!item.has_portal_login };
+        if (sub === 'subject') return { subject: item.subject || '' };
+        if (sub === 'round') return { id: null, status: 'none', candidates: [] };
+        if (sub === 'university') return { university: '' };
+        if (sub === 'contract' || sub === 'cv') return {};
+        return {};
+    }
+
+    // Top-level shapes that are not a plain list.
+    var EXTRA = {
+        'customers/balances': function () {
+            return CUSTOMERS.map(function (c) {
+                return { customer_id: c.id, name: c.name, phone: c.phone, balance_kwd: c.balance_kwd, balance_hours: c.balance_hours };
+            });
+        },
+        'customer-balances': function () { return EXTRA['customers/balances'](); },
+        'students/summary': function () {
+            return {
+                total: STUDENTS.length,
+                active: STUDENTS.filter(function (s) { return s.active; }).length,
+                linked: STUDENTS.filter(function (s) { return s.link_state === 'approved'; }).length,
+                pending: STUDENTS.filter(function (s) { return s.link_state === 'pending'; }).length
+            };
+        },
+        'appointments/pools': [],
+        'appointments/availability': [],
+        'appointments/trials': [],
+        'appointments/quote': { hours: 1, price_kwd: 17, total_kwd: 17 },
+        'bundles': [],
+        'payment-links': [],
+        'ratings': [],
+        'app-messages': [],
+        'teacher-db': TEACHERS,
+        'teacher-availability': [],
+        'universities': []
+    };
+
     // ── Install the interceptor ──────────────────────────────────────────────
     var realFetch = window.fetch ? window.fetch.bind(window) : null;
     if (!realFetch) return;
 
     window.fetch = function (input, init) {
         var method = (init && init.method ? String(init.method) : 'GET').toUpperCase();
-        if (method !== 'GET') return realFetch(input, init);
-
         var url = typeof input === 'string' ? input : (input && input.url) || '';
         var m = /\/api\/([^?#]*)/.exec(url);
         if (!m) return realFetch(input, init);
+        var path = m[1].replace(/\/+$/, '');
+        var seg = path.split('/');
+        var c = seg[0];
 
-        var key = m[1].replace(/\/+$/, '');
-        // A row endpoint (/api/customers/3/credit, /api/submissions/9001) is not
-        // in the table: those detail calls keep failing, exactly as before.
-        if (!Object.prototype.hasOwnProperty.call(ROUTES, key)) return realFetch(input, init);
+        // 1. an exact list or composite
+        if (Object.prototype.hasOwnProperty.call(LISTS, path)) return json(LISTS[path]);
 
-        var body = JSON.stringify(ROUTES[key]);
-        return Promise.resolve(new Response(body, {
-            status: 200,
-            headers: { 'Content-Type': 'application/json' }
-        }));
+        // 2. a top-level shape that is not a list
+        if (Object.prototype.hasOwnProperty.call(EXTRA, path)) {
+            var v = EXTRA[path];
+            return json(typeof v === 'function' ? v() : v);
+        }
+
+        // 3. a record, its sub-resources, and the writes on them
+        if (Object.prototype.hasOwnProperty.call(COLLECTIONS, c)) {
+            var list = COLLECTIONS[c];
+
+            if (seg.length === 1) {                    // the collection itself
+                if (method === 'GET') return json(list);
+                var created = merge(readBody(init) || {}, { id: nextId(list) });
+                list.unshift(created);
+                return json(created, 201);
+            }
+
+            var item = byId(list, seg[1]);
+            if (!item) return json({ error: 'not_found' }, 404);
+            var sub = seg.slice(2).join('/');
+
+            if (!sub) {                                // one record
+                if (method === 'GET') return json(DETAIL[c] ? DETAIL[c](item) : item);
+                var patch = readBody(init) || {};
+                for (var k in patch) item[k] = patch[k];
+                return json(DETAIL[c] ? DETAIL[c](item) : item);
+            }
+
+            if (method === 'GET') return json(subBody(c, item, sub));
+
+            // a write on a sub-resource: apply what it means, then answer with the record
+            var pb = readBody(init) || {};
+            if (sub === 'status' && pb.status) item.status = pb.status;
+            if (sub === 'assign') item.assigned_name = pb.assigned_name || item.assigned_name || 'Staff A';
+            if (sub === 'subject' && pb.subject) item.subject = pb.subject;
+            return json(DETAIL[c] ? DETAIL[c](item) : item);
+        }
+
+        return realFetch(input, init);
     };
 })();
