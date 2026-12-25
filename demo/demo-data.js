@@ -32,14 +32,14 @@
     ];
 
     var TEACHERS = [
-        { id: 101, name: 'Teacher One', subjects: 'Mathematics, Physics', source: 'platform', source_note: '', phone: '+965 5000 0101', email: 'teacher.one@example.com', has_portal_login: true, hours_set_at: '2026-10-04T09:00:00Z', has_working_hours: true, upcoming_count: 6, total_count: 84, rating_count: 21, rating_avg: 4.7, active: true },
-        { id: 102, name: 'Teacher Two', subjects: 'Chemistry', source: 'platform', source_note: '', phone: '+965 5000 0102', email: 'teacher.two@example.com', has_portal_login: true, hours_set_at: '2026-10-11T09:00:00Z', has_working_hours: true, upcoming_count: 3, total_count: 52, rating_count: 12, rating_avg: 4.4, active: true },
-        { id: 103, name: 'Teacher Three', subjects: 'English', source: 'imported', source_note: 'Added from the teacher database', phone: '+965 5000 0103', email: 'teacher.three@example.com', has_portal_login: true, hours_set_at: '2026-11-02T09:00:00Z', has_working_hours: true, upcoming_count: 2, total_count: 31, rating_count: 9, rating_avg: 4.9, active: true },
+        { id: 101, name: 'Teacher One', subjects: 'Mathematics, Physics', source: 'platform', source_note: '', phone: '+965 5000 0101', email: 'teacher.one@example.com', has_portal_login: true, hours_set_at: '2026-10-04T09:00:00Z', has_working_hours: true, upcoming_count: 6, total_count: 84, rating_count: 21, rating_avg: 4.7, active: true, hourly_rate_kwd: null, rate_tiers: { '1': 9, '2': 8.5, '3': 8, '4': 8, '5plus': 7 }, commission_10: false, rate_history: [] },
+        { id: 102, name: 'Teacher Two', subjects: 'Chemistry', source: 'platform', source_note: '', phone: '+965 5000 0102', email: 'teacher.two@example.com', has_portal_login: true, hours_set_at: '2026-10-11T09:00:00Z', has_working_hours: true, upcoming_count: 3, total_count: 52, rating_count: 12, rating_avg: 4.4, active: true, hourly_rate_kwd: null, rate_tiers: { '1': 10, '2': 10, '3': 9, '4': 9, '5plus': 8 }, commission_10: true, rate_history: [] },
+        { id: 103, name: 'Teacher Three', subjects: 'English', source: 'imported', source_note: 'Added from the teacher database', phone: '+965 5000 0103', email: 'teacher.three@example.com', has_portal_login: true, hours_set_at: '2026-11-02T09:00:00Z', has_working_hours: true, upcoming_count: 2, total_count: 31, rating_count: 9, rating_avg: 4.9, active: true, hourly_rate_kwd: null, rate_tiers: null, commission_10: false, rate_history: [] },
         { id: 104, name: 'Teacher Four', subjects: 'Biology', source: 'platform', source_note: '', phone: '', email: '', has_portal_login: false, hours_set_at: null, has_working_hours: false, upcoming_count: 0, total_count: 12, rating_count: 3, rating_avg: 4.0, active: false }
     ];
 
     var CUSTOMERS = [
-        { id: 1, name: 'Student A', phone: '+965 5000 0001', balance_hours: 6.5, balance_kwd: 110.5, total_paid_kwd: 420.0, bundles_count: 2, created_at: '2026-09-02T09:15:00Z' },
+        { id: 1, name: 'Student A', phone: '+965 5000 0001', balance_hours: 6.5, balance_kwd: 110.5, total_paid_kwd: 420.0, bundles_count: 2, created_at: '2026-09-02T09:15:00Z', hourly_rate_kwd: 6.5, rate_tiers: null, commission_10: false, rate_history: [] },
         { id: 2, name: 'Student B', phone: '+965 5000 0002', balance_hours: 2.0, balance_kwd: 34.0, total_paid_kwd: 289.0, bundles_count: 1, created_at: '2026-09-14T17:40:00Z' },
         { id: 3, name: 'Student C', phone: '+965 5000 0003', balance_hours: 0, balance_kwd: 0, total_paid_kwd: 170.0, bundles_count: 1, created_at: '2026-10-01T11:05:00Z' },
         { id: 4, name: 'Student D', phone: '+965 5000 0004', balance_hours: 11.0, balance_kwd: 187.0, total_paid_kwd: 510.0, bundles_count: 3, created_at: '2026-10-19T14:25:00Z' },
