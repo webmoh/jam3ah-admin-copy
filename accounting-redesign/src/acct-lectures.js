@@ -1,0 +1,114 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   acct-lectures.js — Accounting → Lectures (NEW). Fake data.
+   Same list as Appointments, plus Teacher / Student / Ignore per row.
+
+   Owner's rules (WhatsApp 2026-11-30):
+   • Teacher  = books the teacher's dues for the class, then goes inactive.
+   • Student  = books the revenue (at base price, discount as its own line),
+                then goes inactive.
+   • Ignore   = books nothing, row status Done.
+   • Teacher + Student both done → Done. Pressing Teacher or Student makes
+     Ignore inactive. Undo is allowed and DELETES the entry (Audit log keeps who/when).
+   • A row worked on here is LOCKED in Appointments (whole class, first press).
+   • Class price, discount and teacher amount are editable before pressing.
+   • Every entry is dated by the class date. CRM-imported classes: no actions.
+   ═══════════════════════════════════════════════════════════════════════════ */
+(function () {
+  var J = window.JamAcctNew, S = J.store, U = J.util, h = U.h, A = U.A, money = U.money, r3 = U.r3;
+  var filter = 'all';
+
+  function status(l) {
+    if (l.imported) return h('span', { class: 'an-badge', text: 'Imported' });
+    if (l.rec.ignore || (l.rec.teacher && l.rec.student)) return h('span', { class: 'an-badge ok', text: 'Done' });
+    return h('span', { class: 'an-badge warn', text: 'Pending' });
+  }
+  function net(l) { return r3(l.price * (1 - (l.disc || 0) / 100)); }
+  function discAmt(l) { return r3(l.price - net(l)); }
+
+  function pressStudent(l) {
+    if (!(l.price > 0)) { J.toast('Enter the class price first'); return; }
+    var n = net(l), d = discAmt(l);
+    J.bookModal({ title: 'Book revenue: class #' + l.n, key: 'student', amounts: [n, d, l.price], note: l.student + ' / dated ' + l.date + ' (class date)', onConfirm: function (lines) {
+      l.rec.student = S.post({ type: 'lecture', ref: l.n, label: 'Lectures #' + l.n }, l.date, 'Class #' + l.n + ' revenue (' + l.student + ')', lines);
+      J.toast('Revenue booked, dated ' + l.date); S.emit(); } });
+  }
+  function pressTeacher(l) {
+    if (!(l.tamt > 0)) { J.toast('Enter the teacher amount first'); return; }
+    J.bookModal({ title: 'Book teacher bill: class #' + l.n, key: 'teacher', amounts: [l.tamt, l.tamt], note: l.teacher + ' / dated ' + l.date + ' (class date)', onConfirm: function (lines) {
+      var id = S.post({ type: 'lecture', ref: l.n, label: 'Lectures #' + l.n }, l.date, 'Class #' + l.n + ' teacher bill (' + l.teacher + ')', lines);
+      l.rec.teacher = id;
+      S.bills.push({ id: 'B-' + (S._bill++), lec: l.n, tid: l.tid, lesson: 'Class #' + l.n + ' ' + l.student, date: l.date, amount: l.tamt, paid: 0, entry: id });
+      J.toast('Teacher bill booked, dated ' + l.date); S.emit(); } });
+  }
+  function undo(l, what) {
+    if (what === 'ignore') { l.rec.ignore = false; S.log('Ignore removed', 'Class #' + l.n, 'Lectures #' + l.n); S.emit(); return; }
+    if (what === 'teacher') {
+      var b = S.bills.filter(function (x) { return x.lec === l.n; })[0];
+      if (b && b.paid > 0) { J.toast('This bill is already paid in Payable. Undo that transfer first.'); return; }
+      if (b) { if (b.eCancel) S.remove(b.eCancel, 'Teacher bill removed with undo'); S.bills.splice(S.bills.indexOf(b), 1); }
+    }
+    S.remove(l.rec[what], 'Undo ' + what + ' on class #' + l.n);
+    l.rec[what] = null; S.emit();
+  }
+
+  function num(l, key, disabled) {
+    var i = h('input', { class: 'an-input num', type: 'number', step: '0.001', min: '0', value: l[key] == null ? '' : l[key], disabled: disabled, 'aria-label': key });
+    i.addEventListener('input', function () { l[key] = i.value === '' ? null : parseFloat(i.value); var c = document.getElementById('an-net-' + l.n); if (c) c.textContent = money(net(l)); });
+    return i;
+  }
+
+  function row(l) {
+    var rec = l.rec, any = rec.teacher || rec.student || rec.ignore, ok = l.status === 'Completed' && !l.imported;
+    var tr = h('tr', { 'data-lec': l.n, class: l.imported ? 'an-dim' : '' });
+    function td(k, c) { tr.appendChild(h('td', { class: c || '' }, [k])); }
+    td(h('strong', { text: '#' + l.n }), 'an-nowrap');
+    td(l.student); td(l.teacher);
+    td(l.date + ' ' + l.time, 'an-nowrap');
+    td(l.g + (l.g === 1 ? ' student' : ' students') + ', ' + l.hours + ' h', 'an-nowrap');
+    td(h('span', { class: 'an-badge' + (l.status === 'Completed' ? ' ok' : l.status === 'Cancelled' ? ' bad' : ' info'), text: l.status }));
+    td(l.pay, 'an-nowrap');
+    if (l.imported) {
+      tr.appendChild(h('td', { colspan: 6, class: 'an-nowrap' }, [h('span', { class: 'an-badge', text: 'CRM-imported, no money: no actions' })]));
+      return tr;
+    }
+    td(num(l, 'price', !!rec.student || !ok), 'an-num');
+    td(h('span', {}, [num(l, 'disc', !!rec.student || !ok), ' %']), 'an-num');
+    td(h('span', { id: 'an-net-' + l.n, class: 'an-mono', text: money(net(l)) }), 'an-num');
+    td(l.tid === 't3' && l.tamt == null && !rec.teacher ? h('span', {}, [num(l, 'tamt', !!rec.teacher || !ok), h('div', { class: 'an-hint', style: 'font-size:.7rem;color:#FBBF24', text: 'rate not set, type it' })]) : num(l, 'tamt', !!rec.teacher || !ok), 'an-num');
+    var acts = h('div', { class: 'an-btnrow' });
+    acts.appendChild(h('button', { class: 'an-btn small', 'data-act': 'teacher', disabled: !ok || !!rec.teacher || rec.ignore, text: rec.teacher ? 'Teacher ✓' : 'Teacher', onclick: function () { pressTeacher(l); } }));
+    if (rec.teacher) acts.appendChild(h('button', { class: 'an-btn small danger', 'data-act': 'undo-teacher', text: 'Undo', onclick: function () { undo(l, 'teacher'); } }));
+    acts.appendChild(h('button', { class: 'an-btn small', 'data-act': 'student', disabled: !ok || !!rec.student || rec.ignore, text: rec.student ? 'Student ✓' : 'Student', onclick: function () { pressStudent(l); } }));
+    if (rec.student) acts.appendChild(h('button', { class: 'an-btn small danger', 'data-act': 'undo-student', text: 'Undo', onclick: function () { undo(l, 'student'); } }));
+    acts.appendChild(h('button', { class: 'an-btn small', 'data-act': 'ignore', disabled: !!(rec.teacher || rec.student) || rec.ignore, text: rec.ignore ? 'Ignored' : 'Ignore', onclick: function () { rec.ignore = true; S.log('Ignore', 'Class #' + l.n, 'Lectures #' + l.n); S.emit(); } }));
+    if (rec.ignore) acts.appendChild(h('button', { class: 'an-btn small danger', 'data-act': 'undo-ignore', text: 'Undo', onclick: function () { undo(l, 'ignore'); } }));
+    td(acts);
+    td(status(l) );
+    tr.lastChild.appendChild(document.createTextNode(' '));
+    if (any) tr.lastChild.appendChild(h('span', { class: 'an-badge info an-lock', title: 'Locked in Appointments while anything is recorded here', text: 'locked in Appointments' }));
+    return tr;
+  }
+
+  function render(el) {
+    el.appendChild(h('div', { class: 'an-head' }, [h('h2', { text: 'Lectures' }),
+      h('div', { class: 'an-actions' }, [h('span', { class: 'an-note', style: 'margin:0', text: 'Same list as Appointments. Revenue and teacher dues are booked here, by you, after the class.' })])]));
+    var fl = h('div', { class: 'an-filters' });
+    [['all', 'All'], ['upcoming', 'Upcoming'], ['past', 'Past'], ['pending', 'Pending']].forEach(function (f) {
+      fl.appendChild(h('button', { class: 'an-chip' + (filter === f[0] ? ' active' : ''), text: f[1], onclick: function () { filter = f[0]; S.emit(); } }));
+    });
+    el.appendChild(fl);
+    var rows = S.lectures.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; }).filter(function (l) {
+      if (filter === 'upcoming') return l.date > S.TODAY;
+      if (filter === 'past') return l.date <= S.TODAY;
+      if (filter === 'pending') return !l.imported && !(l.rec.ignore || (l.rec.teacher && l.rec.student));
+      return true;
+    });
+    var heads = ['#', 'Student', 'Teacher', 'When', 'Group', 'Class', 'Payment', 'Class price', 'Discount', 'Student pays', 'Teacher amount', 'Actions', 'Status'];
+    var tb = h('tbody');
+    rows.forEach(function (l) { tb.appendChild(row(l)); });
+    el.appendChild(h('div', { class: 'an-tablewrap' }, [h('table', { class: 'an-table', id: 'anLectures' }, [
+      h('thead', {}, [h('tr', {}, heads.map(function (t, i) { return h('th', { class: i >= 7 && i <= 10 ? 'an-num' : '', text: t }); }))]), tb])]));
+    el.appendChild(h('p', { class: 'an-note', text: 'Revenue is booked at the class price. The discount is its own line (Sales discounts). The teacher is paid in full. Teacher and Student buttons work on completed classes; Ignore also works on scheduled and cancelled ones. (Assumption: you only book a class after it is completed.)' }));
+  }
+  J.register('lectures', { label: 'Lectures', tag: 'NEW', render: render });
+})();

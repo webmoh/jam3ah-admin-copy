@@ -1,0 +1,9 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Accounting redesign preview (fake data)</title>
+<style>
+/* Preview shim only: the real panel already defines these tokens in admin.css. */
+:root{--bg-primary:#0A0D1A;--bg-secondary:#101428;--bg-card:rgba(16,20,40,.7);--bg-input:rgba(16,20,40,.6);--border-default:rgba(155,163,194,.12);--border-focus:#2E3192;--accent-primary:#2E3192;--accent-light:#7B80D4;--accent-glow:rgba(46,49,146,.3);--text-primary:#F1F3F9;--text-secondary:#9BA3C2;--text-muted:#636D8C;--success-color:#22C55E;--error-color:#EF4136;--font-display:'Outfit',sans-serif;--font-body:'DM Sans',sans-serif;--radius-sm:8px;--radius-md:12px;--radius-lg:16px;--space-xs:4px;--space-sm:8px;--space-md:16px;--space-lg:24px;--space-xl:32px}
+body{margin:0;background:var(--bg-primary);color:var(--text-primary);font-family:var(--font-body);padding:24px}
+</style><link rel="stylesheet" href="acct-new.css"></head><body><div id="app"></div>
+<script src="acct-core.js"></script><script src="acct-paylinks.js"></script><script src="acct-lectures.js"></script><script src="acct-entries.js"></script><script src="acct-expenses.js"></script><script src="acct-payable.js"></script><script src="acct-pricing.js"></script><script src="acct-settings.js"></script><script src="acct-misc.js"></script>
+<script>JamAcctNew.show(document.getElementById('app'));var q=new URLSearchParams(location.search);if(q.get('tab'))JamAcctNew.go(q.get('tab'));
+if(q.get('run')){var s=document.createElement('script');s.src=q.get('run');document.body.appendChild(s);}</script></body></html>

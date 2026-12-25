@@ -1,0 +1,150 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   acct-paylinks.js — Accounting → Payment links. KEPT AS TODAY, plus 3 buttons.
+   The list, columns, filters and statuses are today's. Do NOT rebuild them.
+   Added (owner, 2026-11-30): per-row Refund, "+ Add Wamd payment", and
+   "Mark payout received". The amount on a link is the GROSS amount, before the
+   gateway takes its fee; the fee is booked when the payout reaches the bank.
+
+   Entries written here (Dr / Cr):
+   • Link paid (already automatic today)  Dr Gateway (uncleared) / Cr Student credit balances 2100
+   • Payout received   Dr Bank (received) + Dr Gateway fee expense / Cr Gateway (uncleared)
+   • Wamd payment      Dr Bank (received) + Dr Gateway fee expense / Cr Student credit balances 2100
+   • Refund            Dr Student credit balances 2100 / Cr Bank (or Gateway uncleared if no payout yet)
+                       + if the class was completed: Dr Revenue / Cr 2100 (separate entry)
+   • A refund never touches teacher dues. Cancelling a teacher bill is a separate action in Payable.
+   Refunds can be partial. The gateway fee is never returned.
+   ═══════════════════════════════════════════════════════════════════════════ */
+(function () {
+  var J = window.JamAcctNew, S = J.store, U = J.util, h = U.h, A = U.A, money = U.money, r3 = U.r3;
+  var statusFilter = 'All Statuses', purposeFilter = 'All purposes', searchQ = '';
+
+  function up(gw) { return gw === 'Deema' ? A.deema : A.payzah; }
+  function field(label, input, hint) { return h('div', { class: 'an-field' }, [h('label', { text: label }), input, hint ? h('div', { class: 'an-hint', text: hint }) : null]); }
+
+  function refundModal(p) {
+    var left = r3(p.amount - p.refunded), amt = h('input', { class: 'an-input num', type: 'number', step: '0.001', min: '0', max: left, value: left, id: 'rfAmount' });
+    var completed = h('input', { type: 'checkbox', id: 'rfCompleted', checked: !!(p.lec && (S.lectures.filter(function (l) { return l.n === p.lec; })[0] || {}).rec.student) });
+    var err = h('div', { class: 'an-err' }), body = h('div');
+    body.appendChild(h('p', { class: 'an-note', text: p.title + ' / ' + p.customer + ' / gross ' + money(p.amount) + ' KWD / already refunded ' + money(p.refunded) }));
+    var pkR = J.picker('refund', [left, left], p.payout ? null : { 1: up(p.gw) }), pkV = J.picker('refund_rev', [0, 0]);
+    function updR() { var a = r3(parseFloat(amt.value)) || 0; pkR.set([a, a]); pkV.set(completed.checked ? [a, a] : [0, 0]); }
+    amt.addEventListener('input', updR);
+    body.appendChild(field('Refund amount (KWD, partial allowed)', amt, 'The gateway fee is not returned. The company bears it.'));
+    body.appendChild(h('div', { class: 'an-field' }, [h('label', {}, [completed, ' The class was already completed (revenue is booked): also refund the revenue']), h('div', { class: 'an-hint', text: 'This adds a separate revenue entry (Dr Revenue / Cr Student credit balances).' })]));
+    body.appendChild(h('p', { class: 'an-note', text: 'A customer refund does not touch teacher dues. A teacher bill is cancelled separately in Payable → Invoices.' }));
+    var tb = h('div');
+    body.appendChild(pkR.el); body.appendChild(pkV.el); completed.addEventListener('change', updR); updR(); body.appendChild(err);
+    J.modal('Refund to customer', body, [{ label: 'Close' }, { label: 'Refund', cls: 'primary', fn: function () {
+      var a = r3(parseFloat(amt.value));
+      if (!(a > 0) || a > left + 0.0005) { err.textContent = 'Amount must be between 0.001 and ' + money(left); return false; }
+      var src = { type: 'refund', ref: p.id, label: 'Refund (' + p.id + ')' };
+            var e1 = S.post(src, S.TODAY, 'Refund to ' + p.customer, pkR.lines());
+      var e2 = null;
+      if (completed.checked) e2 = S.post(src, S.TODAY, 'Revenue refund (' + p.customer + ')', pkV.lines());
+      p.refunded = r3(p.refunded + a); if (!p.payout) p.refUncl = r3((p.refUncl || 0) + a);
+      (p.refunds = p.refunds || []).push({ a: a, e1: e1, e2: e2 });
+      J.toast('Refund of ' + money(a) + ' booked'); S.emit();
+    } }]);
+  }
+
+  function wamdModal() {
+    var cust = h('input', { class: 'an-input wide', placeholder: 'Student name', id: 'wmCustomer' });
+    var gross = h('input', { class: 'an-input num', type: 'number', step: '0.001', min: '0', id: 'wmGross' });
+    var date = h('input', { class: 'an-input', type: 'date', value: S.TODAY, id: 'wmDate' });
+    var ref = h('input', { class: 'an-input wide', placeholder: 'Bank statement line', id: 'wmRef' });
+    var pk = J.picker('wamd', [0, 0, 0]), prev = pk.el, err = h('div', { class: 'an-err' });
+    var rate = S.feeFor('Wamd', 'Every payment');
+    function upd() { var g = r3(parseFloat(gross.value)); if (!(g > 0)) { pk.set([0, 0, 0]); return; } var f = S.fee('Wamd', 'Every payment', g); pk.set([r3(g - f), f, g]); }
+    gross.addEventListener('input', upd);
+    var body = h('div'); body.appendChild(field('Student', cust)); body.appendChild(field('Amount on the statement before fee (KWD)', gross, 'Wamd fee is fixed in Settings: ' + rate.pct + '% + ' + money(rate.fixed) + ' KWD.'));
+    body.appendChild(field('Statement date', date)); body.appendChild(field('Reference', ref)); body.appendChild(prev); body.appendChild(err);
+    J.modal('Add Wamd payment (from bank statement)', body, [{ label: 'Cancel' }, { label: 'Add payment', cls: 'primary', fn: function () {
+      var g = r3(parseFloat(gross.value)); if (!cust.value.trim() || !(g > 0)) { err.textContent = 'Student and amount are required'; return false; }
+      var f = S.fee('Wamd', 'Every payment', g), id = 'PL-W' + (S.links.length + 1);
+      var p = { id: id, title: 'Wamd payment' + (ref.value ? ' / ' + ref.value : ''), customer: cust.value.trim(), purpose: 'Custom', amount: g, status: 'Paid', gw: 'Wamd', method: 'Every payment', date: date.value, payout: true, refunded: 0, manual: true };
+      p.eCollect = S.post({ type: 'wamd', ref: id, label: 'Wamd payment ' + id }, date.value, 'Wamd payment from ' + p.customer, pk.lines());
+      S.links.unshift(p); J.toast('Wamd payment added'); S.emit();
+    } }]);
+  }
+
+  function payoutModal() {
+    var gw = h('select', { class: 'an-select', id: 'poGw' }, [h('option', { text: 'Payzah' }), h('option', { text: 'Deema' })]);
+    var list = h('div'), recv = h('input', { class: 'an-input num', type: 'number', step: '0.001', id: 'poRecv' });
+    var date = h('input', { class: 'an-input', type: 'date', value: S.TODAY, id: 'poDate' }), prev = h('div'), pkHost = h('div'), pk = J.picker('payout_Payzah', [0, 0, 0]), err = h('div', { class: 'an-err' }), boxes = [];
+    pkHost.appendChild(pk.el);
+    function sel() { return boxes.filter(function (b) { return b.el.checked; }).map(function (b) { return b.p; }); }
+    function calc() {
+      var ps = sel(), gross = 0, exp = 0; ps.forEach(function (p) { var g = r3(p.amount - (p.refUncl || 0)); gross += g; exp += g - S.fee(p.gw, p.method, p.amount); });
+      gross = r3(gross); exp = r3(exp); prev.innerHTML = '';
+      if (!ps.length) { pk.set([0, 0, 0]); return; }
+      if (document.activeElement !== recv && !recv._touched) recv.value = exp;
+      var got = r3(parseFloat(recv.value) || 0);
+      prev.appendChild(h('div', { class: 'an-hint', text: 'Expected from rates: ' + money(exp) + ' KWD. Fee booked = gross - received = ' + money(gross - got) + ' KWD.' + (Math.abs(got - exp) > 0.0005 ? ' (Differs from the rate-based fee by ' + money(Math.abs(got - exp)) + '.)' : '') }));
+      pk.set([got, r3(gross - got), gross]);
+    }
+    function fill() {
+      list.innerHTML = ''; boxes = []; recv._touched = false; pk = J.picker('payout_' + gw.value, [0, 0, 0]); pkHost.innerHTML = ''; pkHost.appendChild(pk.el);
+      var ps = S.links.filter(function (p) { return p.status === 'Paid' && !p.payout && p.gw === gw.value; });
+      if (!ps.length) list.appendChild(h('div', { class: 'an-hint', text: 'No paid ' + gw.value + ' links waiting for a payout.' }));
+      ps.forEach(function (p) { var c = h('input', { type: 'checkbox', checked: true, 'data-link': p.id }); c.addEventListener('change', calc); boxes.push({ el: c, p: p });
+        list.appendChild(h('div', {}, [c, ' ' + p.id + ' / ' + p.customer + ' / ' + money(p.amount) + ' KWD'])); });
+      calc();
+    }
+    gw.addEventListener('change', fill); recv.addEventListener('input', function () { recv._touched = true; calc(); });
+    var body = h('div'); body.appendChild(field('Gateway', gw)); body.appendChild(field('Links in this payout', list)); body.appendChild(field('Amount received in the bank (KWD)', recv)); body.appendChild(field('Date', date)); body.appendChild(prev); body.appendChild(pkHost); body.appendChild(err);
+    fill();
+    J.modal('Mark payout received', body, [{ label: 'Cancel' }, { label: 'Record payout', cls: 'primary', fn: function () {
+      var ps = sel(); if (!ps.length) { err.textContent = 'Select at least one link'; return false; }
+      var gross = 0; ps.forEach(function (p) { gross += r3(p.amount - (p.refUncl || 0)); }); gross = r3(gross); var got = r3(parseFloat(recv.value));
+      if (!(got > 0) || got > gross) { err.textContent = 'Received must be above 0 and not above ' + money(gross); return false; }
+      var id = S.post({ type: 'payout', ref: ps.map(function (p) { return p.id; }).join(','), label: 'Payout (' + ps.map(function (p) { return p.id; }).join(', ') + ')' }, date.value, gw.value + ' payout received',
+        pk.lines());
+      ps.forEach(function (p) { p.payout = true; p.ePayout = id; });
+      J.toast('Payout recorded, bank +' + money(got)); S.emit();
+    } }]);
+  }
+
+  function undoPayout(id) { S.remove(id, 'Payout undone'); S.links.forEach(function (p) { if (p.ePayout === id) { p.payout = false; p.ePayout = null; } }); S.emit(); }
+  function undoWamd(p) { if (p.refunded) { J.toast('Undo its refunds first'); return; } S.remove(p.eCollect, 'Wamd payment undone'); S.links.splice(S.links.indexOf(p), 1); S.emit(); }
+  function undoRefund(p, r) { S.remove(r.e1, 'Refund undone'); if (r.e2) S.remove(r.e2, 'Revenue refund undone'); p.refunded = r3(p.refunded - r.a); if (!p.payout) p.refUncl = r3((p.refUncl || 0) - r.a); p.refunds.splice(p.refunds.indexOf(r), 1); S.emit(); }
+
+  function render(el) {
+    el.appendChild(h('div', { class: 'an-actions', style: 'margin-bottom:10px' }, [
+      h('button', { class: 'an-btn primary', id: 'btnWamd', text: '+ Add Wamd payment', onclick: wamdModal }),
+      h('button', { class: 'an-btn primary', id: 'btnPayout', text: 'Mark payout received', onclick: payoutModal })]));
+    el.appendChild(h('p', { class: 'an-note', text: 'Replica of today’s list (search, two filters, Export, same columns). NEW: Refund on each paid row, + Add Wamd payment, Mark payout received. User decision: this is the ONLY place a payout is recorded. Ledger → Settlements no longer has “+ Record a settlement”. “+ Payment link” sits in the Accounting header, as today.' }));
+    var q = h('input', { class: 'an-input wide', id: 'plSearch', placeholder: 'Search by title, customer, or number…', value: searchQ });
+    q.addEventListener('input', function () { searchQ = q.value; S.emit(); var n = document.getElementById('plSearch'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } });
+    var st = h('select', { class: 'an-select', id: 'plStatus' }, ['All Statuses', 'Active', 'Paid', 'Cancelled', 'Expired', 'Needs review'].map(function (o) { var e = h('option', { text: o }); if (o === statusFilter) e.selected = true; return e; }));
+    st.addEventListener('change', function () { statusFilter = st.value; S.emit(); });
+    var pu = h('select', { class: 'an-select', id: 'plPurpose' }, ['All purposes', 'Custom', 'Bundle', 'Session', 'Extra time'].map(function (o) { var e = h('option', { text: o }); if (o === purposeFilter) e.selected = true; return e; }));
+    pu.addEventListener('change', function () { purposeFilter = pu.value; S.emit(); });
+    el.appendChild(h('div', { class: 'an-filters' }, [q, st, pu]));
+    var tb = h('tbody');
+    S.links.filter(function (p) {
+      return (statusFilter === 'All Statuses' || p.status === statusFilter) && (purposeFilter === 'All purposes' || p.purpose === purposeFilter) &&
+        (!searchQ || (p.title + ' ' + p.customer + ' ' + p.id).toLowerCase().indexOf(searchQ.toLowerCase()) >= 0);
+    }).forEach(function (p) {
+      var cls = p.status === 'Paid' ? 'ok' : p.status === 'Active' ? 'info' : 'bad';
+      var acts = h('div', { class: 'an-btnrow' });
+      if (p.status === 'Paid') acts.appendChild(h('button', { class: 'an-btn small', 'data-act': 'refund', 'data-link': p.id, disabled: p.refunded >= p.amount, text: 'Refund', onclick: function () { refundModal(p); } }));
+      if (p.manual) acts.appendChild(h('button', { class: 'an-btn small danger', 'data-act': 'undo-wamd', text: 'Undo', onclick: function () { undoWamd(p); } }));
+      tb.appendChild(h('tr', { 'data-link': p.id }, [
+        h('td', { class: 'an-nowrap', text: p.date }), h('td', {}, [h('strong', { text: p.title }), h('div', { class: 'an-hint', text: p.id })]), h('td', { class: 'an-num', text: money(p.amount) + ' KWD' }), h('td', { text: p.customer }),
+        h('td', {}, [h('div', { text: p.purpose }), h('div', { class: 'an-hint', text: p.purpose === 'Extra time' ? '+60 min' : (p.gw || '') })]),
+        h('td', {}, [h('span', { class: 'an-badge ' + cls, text: p.status }), p.part ? h('span', { class: 'an-badge info', style: 'margin-left:4px', text: p.part }) : null, ' ', p.status === 'Paid' ? h('span', { class: 'an-badge ' + (p.payout ? 'ok' : 'warn'), text: p.payout ? 'In bank' : 'Waiting for payout' }) : null]),
+        h('td', { text: p.by || 'Staff A' }), h('td', { class: 'an-num', text: p.refunded ? money(p.refunded) : '-' }), h('td', {}, [acts])]));
+    });
+    el.appendChild(h('div', { class: 'an-tablewrap' }, [h('table', { class: 'an-table', id: 'anLinks' }, [h('thead', {}, [h('tr', {}, ['DATE', 'TITLE', 'AMOUNT', 'CUSTOMER', 'PURPOSE', 'STATUS', 'BY', 'REFUNDED (NEW)', ''].map(function (t, i) { return h('th', { class: i === 2 || i === 7 ? 'an-num' : '', text: t }); }))]), tb])]));
+
+    // money actions log with undo
+    var items = [];
+    S.links.forEach(function (p) { (p.refunds || []).forEach(function (r) { items.push({ k: 'Refund', t: p.id + ' / ' + money(r.a) + ' KWD', f: function () { undoRefund(p, r); } }); }); });
+    var seen = {}; S.links.forEach(function (p) { if (p.ePayout && !seen[p.ePayout]) { seen[p.ePayout] = 1; var e = S.entry(p.ePayout); items.push({ k: 'Payout', t: e.src.label + ' / ' + e.date, f: function () { undoPayout(p.ePayout); } }); } });
+    var card = h('div', { class: 'an-card', id: 'anMoneyLog' }, [h('h3', { text: 'Refunds and payouts recorded (undo deletes the entry and writes the Audit log)' })]);
+    if (!items.length) card.appendChild(h('div', { class: 'an-hint', text: 'Nothing yet.' }));
+    items.forEach(function (i) { card.appendChild(h('div', { class: 'an-btnrow', style: 'margin:4px 0' }, [h('span', { class: 'an-badge', text: i.k }), h('span', { text: i.t }), h('button', { class: 'an-btn small danger', 'data-act': 'undo-money', text: 'Undo', onclick: i.f })])); });
+    el.appendChild(card);
+  }
+  J.register('paylinks', { label: 'Payment links', tag: 'AS IS + 3 buttons', render: render });
+})();
