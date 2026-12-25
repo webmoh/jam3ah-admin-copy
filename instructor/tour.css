@@ -1,0 +1,267 @@
+/* ═══════════════════════════════════════════
+   Jam3ah — the guided tour (Run 70, plan §5) — the instructor portal AND the
+   team-manager console both load this file (each after its own app.css).
+   Both pages carry the same design tokens (app.css :root), so every colour
+   here is a token or a literal that reads on the dark surface.
+
+   LOGICAL properties only — EXCEPT the four the engine writes inline on the
+   ring and the bubble (left / top / width / height), and the arrow's edge
+   (below). Those come from
+   getBoundingClientRect(), which is physical in both directions; that is the
+   documented exception (tour.js rule 4), like env(safe-area-inset-left).
+
+   z-index 3000: above every overlay these pages own today (sheets 80, toast 90,
+   the document viewer 2900). The page underneath is `inert` while the tour is
+   open, so nothing there can take a tap or a key even where it is visible.
+   ═══════════════════════════════════════════ */
+
+.tour-root {
+    position: fixed;
+    inset: 0;
+    z-index: 3000;
+    display: flex;
+    flex-direction: column;
+    /* No background of its own: on the last step the stage hides and the REAL
+       page shows through, dimmed by the ring's shadow. */
+}
+
+/* [hidden] must win over the display values below. */
+.tour-root [hidden] {
+    display: none !important;
+}
+
+/* "Example — not your real data". ABOVE the dim (z 2), so it is always legible,
+   and in the flow above the stage, so it can never cover a target. */
+.tour-ribbon {
+    position: relative;
+    z-index: 2;
+    flex: 0 0 auto;
+    padding: calc(6px + env(safe-area-inset-top, 0px)) 14px 6px;
+    text-align: center;
+    font-family: var(--font-body);
+    font-size: 0.8rem;
+    font-weight: 600;
+    line-height: 1.4;
+    color: #1B1300;
+    background: var(--warn-color);
+}
+
+/* The pretend page: its own scroll container, opaque, inert. */
+.tour-stage {
+    position: relative;
+    z-index: 0;
+    flex: 1 1 auto;
+    min-block-size: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    background: var(--bg-primary);
+}
+
+/* The mock page is a picture of the page at its TOP, so the two bars that are
+   sticky on the real page are ordinary blocks here (a sticky bar inside the
+   stage would float over a target the engine just centred). The ribbon already
+   pads the status-bar inset. */
+.tour-stage .top,
+.tour-stage .tabs {
+    position: relative;
+    inset-block-start: auto;
+}
+
+.tour-stage .top {
+    padding-block-start: 0;
+    block-size: var(--bar-h);
+}
+
+/* A sheet drawn INSIDE the page (the teacher-terms sheet, the length check):
+   the real one is a fixed overlay; here it sits in the flow over a backdrop. */
+.tour-sheet {
+    margin-block-start: 14px;
+    padding: 14px 10px;
+    border-radius: var(--radius-lg);
+    background: rgba(4, 6, 16, 0.74);
+}
+
+.tour-stage .len-panel {
+    max-block-size: none;
+    margin-inline: auto;
+    border-radius: var(--radius-lg);
+}
+
+/* Run 70 F2 — the hours scene rings the heading + the first days only
+   (tour-steps.js HOURS_RING_DAYS), and the rest of the week follows in a second
+   .week-days. These two lines close the seam to the list's own 8px gap, so the
+   seven days still read as ONE list. */
+.tour-stage .tour-hours-ring .week-days {
+    margin-block-end: 0;
+}
+
+.tour-stage .tour-hours-ring + .week-days {
+    margin-block-start: 8px;
+}
+
+/* Grey placeholder lines where real text would be — the tour never invents
+   terms or messages it would have to keep true. */
+.tour-line {
+    display: block;
+    block-size: 10px;
+    margin-block: 10px;
+    border-radius: 999px;
+    background: rgba(155, 163, 194, 0.18);
+}
+
+.tour-line.tour-line-short {
+    inline-size: 62%;
+}
+
+/* The ring. Its shadow is the dim: one element, so the dim and the hole can
+   never disagree. A zero-size ring (.is-none) dims the whole stage. */
+.tour-hole {
+    position: absolute;
+    z-index: 1;
+    border-radius: 12px;
+    box-shadow: 0 0 0 200vmax rgba(10, 12, 30, 0.62);
+    outline: 2px solid var(--accent-light);
+    outline-offset: 0;
+    pointer-events: none;
+}
+
+.tour-hole.is-none {
+    outline: none;
+    border-radius: 0;
+}
+
+.tour-root.is-real .tour-hole {
+    border-radius: 999px;
+}
+
+/* The bubble: the positioned, bordered box (it never scrolls, so the arrow
+   can stick out of it) around .tour-inner, which scrolls when a very short
+   screen cannot hold the whole text. */
+.tour-bubble {
+    position: absolute;
+    z-index: 4;
+    box-sizing: border-box;
+    font-family: var(--font-body);
+    color: var(--text-primary);
+    background: var(--bg-secondary);
+    border: 1px solid rgba(123, 128, 212, 0.45);
+    border-radius: var(--radius-lg);
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
+}
+
+.tour-inner {
+    position: relative;
+    box-sizing: border-box;
+    overflow-y: auto;
+    padding: 16px 16px 14px;
+    border-radius: inherit;
+}
+
+/* The arrow: a rotated square on the edge facing the ring. Its PHYSICAL left
+   is set by the engine (it points at a physical ring). */
+.tour-arrow {
+    position: absolute;
+    inline-size: 14px;
+    block-size: 14px;
+    background: var(--bg-secondary);
+    border: 1px solid rgba(123, 128, 212, 0.45);
+    transform: rotate(45deg);
+}
+
+/* ⚠ PHYSICAL borders here, on purpose (the rule-4 exception again): a square
+   turned 45° keeps its top+left sides on its upper edges and its bottom+right
+   sides on its lower edges in BOTH directions — a logical border would flip
+   in Arabic and draw the seam on the wrong side of the arrow. */
+.tour-bubble.is-below .tour-arrow {
+    top: -8px;
+    border-right: none;
+    border-bottom: none;
+}
+
+.tour-bubble.is-above .tour-arrow {
+    bottom: -8px;
+    border-left: none;
+    border-top: none;
+}
+
+.tour-title {
+    font-family: var(--font-display);
+    font-size: 1.05rem;
+    font-weight: 600;
+    line-height: 1.45;
+    padding-inline-end: 40px;
+    outline: none;
+}
+
+.tour-body {
+    margin-block-start: 6px;
+    font-size: 0.9rem;
+    line-height: 1.65;
+    color: var(--text-secondary);
+    overflow-wrap: anywhere;
+}
+
+/* Progress: a bar, no number text (the plan's rule — the count is the screen
+   reader's, through aria-valuenow / aria-valuemax). */
+.tour-progress {
+    margin-block-start: 12px;
+    block-size: 4px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: rgba(155, 163, 194, 0.18);
+}
+
+.tour-progress-fill {
+    display: block;
+    block-size: 100%;
+    background: var(--accent-light);
+}
+
+.tour-actions {
+    margin-block-start: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.tour-actions .btn {
+    min-block-size: 44px;
+}
+
+/* Back sits at the row's START (it is absent on step 1, so Next never moves). */
+.tour-actions .tour-back {
+    min-inline-size: 88px;
+}
+
+/* Next / Finish sits at the row's END in both directions. */
+.tour-actions .tour-next {
+    margin-inline-start: auto;
+    min-inline-size: 112px;
+}
+
+/* Close — a re-take only. */
+.tour-close {
+    position: absolute;
+    inset-block-start: 8px;
+    inset-inline-end: 8px;
+    inline-size: 40px;
+    block-size: 40px;
+    font-size: 1rem;
+    line-height: 1;
+    color: var(--text-secondary);
+    background: var(--bg-input);
+    border: 1px solid var(--border-default);
+    border-radius: 999px;
+    cursor: pointer;
+}
+
+.tour-close:hover {
+    color: var(--text-primary);
+    border-color: var(--accent-light);
+}
+
+.tour-bubble button:focus-visible,
+.tour-close:focus-visible {
+    outline: 2px solid var(--accent-light);
+    outline-offset: 2px;
+}

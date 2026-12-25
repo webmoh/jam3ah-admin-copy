@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<!-- Run 22 (owner decision D-A3): the portal is ARABIC-FIRST, whatever the
+     device language says, so the static document starts Arabic + RTL. The script
+     at the top of <head> below overrides it only for a teacher who has chosen
+     English — synchronously, before the stylesheet paints anything. -->
+<html lang="ar" dir="rtl">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+
+    <!-- ⚠ FIRST PAINT (plan §B.2.1). Direction is decided HERE, synchronously,
+         before app.css loads — the same pattern admin-login.html has used since
+         Run 18 to choose its manifest. Move this below the stylesheet and the
+         portal paints left-to-right English on every single launch and flips
+         once /me returns: a visible flash that reads as a broken app. The
+         answer is left on window.__JAM3AH_LANG so i18n.js cannot disagree. -->
+    <script>
+        (function () {
+            var L = 'ar';                       // D-A3 — Arabic unless he chose otherwise
+            try {
+                var v = window.localStorage.getItem('jam3ah.lang');
+                if (v === 'en' || v === 'ar') L = v;
+            } catch (e) { /* private mode / storage disabled */ }
+            var d = document.documentElement;
+            d.setAttribute('lang', L);
+            d.setAttribute('dir', L === 'ar' ? 'rtl' : 'ltr');
+            window.__JAM3AH_LANG = L;
+        })();
+    </script>
+
+    <title data-i18n="app.title">Jam3ah — Instructor</title>
+    <meta name="description" data-i18n-content="app.description"
+        content="Your sessions, your earnings and your availability.">
+    <meta name="robots" content="noindex, nofollow">
+
+    <!-- PWA. Every asset path is ABSOLUTE: the page is served at BOTH /instructor and
+         /instructor/, so a relative href would resolve against / on the no-slash URL. -->
+    <meta name="theme-color" content="#0A0D1A">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <!-- Deliberately NOT "black-translucent" (which the admin panel uses). With
+         "default" the status bar is USUALLY its own strip — but whether the page
+         sits under it is host-dependent (Safari, a Home-Screen install and the
+         native app's WebView differ, and iOS 26 hosts differ again), so app.css
+         pads the sticky header by env(safe-area-inset-top) — zero where the bar is
+         a strip, correct where it is not. Never assume the inset is zero. -->
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Jam3ah">
+    <link rel="apple-touch-icon" href="/icons/icon-180.png">
+    <link rel="icon" href="/icons/icon-192.png">
+    <link rel="manifest" href="/instructor/manifest.json">
+
+    <!-- Run 22: the portal used to load NO webfont at all, so Arabic fell back
+         to whatever the device had. Noto Kufi Arabic is the face the student app
+         and every public Jam3ah form already use — the teacher and his students
+         now read the same letterforms. Outfit/DM Sans carry no Arabic glyphs, so
+         the browser falls through to Noto Kufi Arabic per character and a mixed
+         "17:00 · الرياضيات" line needs no dir-specific font rule. display=swap,
+         and preconnect first, because a render-blocking font request on a phone
+         in Kuwait is the slowest thing on this page. -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=DM+Sans:wght@400;500;600&family=Noto+Kufi+Arabic:wght@400;500;600;700&display=swap"
+        rel="stylesheet">
+
+    <link rel="stylesheet" href="/instructor/app.css">
+    <!-- Run 29: the document overlay. Served from the admin static root, like
+         /voice.js below — same origin, so a file a teacher taps opens INSIDE
+         the portal under his own back control instead of navigating away. -->
+    <link rel="stylesheet" href="/docview.css">
+    <!-- Run 70: the guided tour's overlay (the portal's file, shared by both pages). -->
+    <link rel="stylesheet" href="/instructor/tour.css">
+</head>
+
+<body>
+    <div class="bg-grid"></div>
+
+    <!-- ── Boot / takeover screens ───────────────────────────────────────── -->
+    <div class="boot" id="bootScreen">
+        <div class="spinner"></div>
+        <p data-i18n="boot.loading">Loading your portal…</p>
+    </div>
+
+    <div class="gate" id="gateScreen" hidden>
+        <div class="gate-card">
+            <div class="gate-icon" id="gateIcon">🔒</div>
+            <h1 id="gateTitle" data-i18n="gate.defaultTitle">Not available</h1>
+            <p id="gateMsg"></p>
+            <div class="gate-actions" id="gateActions"></div>
+        </div>
+    </div>
+
+    <!-- ── The portal ────────────────────────────────────────────────────── -->
+    <div class="app" id="app" hidden>
+        <!-- Run 19: the header is STICKY (like the tab bar under it) and carries
+             the ONLY Log out. Before, the header scrolled away and just the tabs
+             stuck — a teacher 400px down a long My-sessions list had no Log out
+             anywhere on screen, and inside the native app's WebView even an open
+             Messages thread scrolled it off. Reproduced in real iOS Safari and in
+             the native app on the iPhone 17 simulator before this change. The
+             name/subjects line and the Notifications chip scroll away with the
+             page (.top-sub): they are not controls a stranded teacher needs. -->
+        <header class="top">
+            <div class="brand">Jam3ah <span class="brand-sub" data-i18n="app.brandSub">Instructor</span></div>
+            <button type="button" class="chip-btn" id="logoutBtn" data-i18n="common.logout">Log out</button>
+        </header>
+        <div class="top-sub">
+            <div class="who" id="whoLine"></div>
+            <div class="top-actions">
+                <!-- Run 22 (D-A3): Arabic is the default and English is a SWITCH.
+                     The chip always names the language it switches TO, so a
+                     teacher who cannot read the current one still recognises his
+                     own. It lives beside Notifications in the scrolling .top-sub,
+                     not in the sticky bar: the sticky bar is kept to one row so
+                     Log out stays reachable (Run 19). -->
+                <button type="button" class="chip-btn" id="langBtn" data-i18n-title="lang.switchTitle"
+                    title="Change the language of this portal">
+                    <span aria-hidden="true">🌐</span> <span id="langLabel">العربية</span>
+                </button>
+                <button type="button" class="chip-btn" id="notifyBtn" data-i18n-title="nav.notifyTitle"
+                    title="Turn notifications on or off for this device">
+                    <span aria-hidden="true">🔔</span> <span id="notifyLabel" data-i18n="nav.notify">Notifications</span>
+                </button>
+                <!-- Run 55 (owner: "i want also the teacher/teacher manger to
+                     also download it"): the staff app's Android APK, from the
+                     teacher's own page. Toggles #apkCard below the tabs. Hidden
+                     INSIDE the native app (app.js initApkUI — the phone already
+                     has the app), like the 🔔 chip beside it. -->
+                <button type="button" class="chip-btn" id="apkBtn" data-i18n-title="apk.chipTitle"
+                    title="Get the Jam3ah app for Android" aria-controls="apkCard" aria-expanded="false">
+                    <span aria-hidden="true">📲</span> <span data-i18n="apk.chip">Android app</span>
+                </button>
+                <!-- Run 70 (owner G5/G7): the guided tour, taken again. The portal
+                     has no Settings page, so "Show the tour again" is this header
+                     chip — the LAST step of the first tour rings it. Never hidden,
+                     also inside the native staff app (the tour is page content).
+                     app.js initTourUI(). Label-in-Name: the accessible name
+                     "Show the tour again" begins with the visible words. -->
+                <button type="button" class="chip-btn" id="tourAgainBtn" data-i18n-aria="tour.againTitle"
+                    data-i18n-title="tour.againTitle" aria-label="Show the tour again" title="Show the tour again">
+                    <span aria-hidden="true">🧭</span> <span data-i18n="tour.againChip">Show the tour</span>
+                </button>
+            </div>
+        </div>
+
+        <nav class="tabs" id="tabs">
+            <!-- The label is its OWN span: the badge is a sibling, and filling the
+                 anchor's textContent from the dictionary would delete it. -->
+            <a class="tab" href="#sessions" data-tab="sessions"><span data-i18n="tabs.sessions">My sessions</span><span
+                    class="tab-badge" id="offerTabBadge" hidden></span></a>
+            <a class="tab" href="#messages" data-tab="messages"><span data-i18n="tabs.messages">Messages</span><span
+                    class="tab-badge" id="msgTabBadge" hidden></span></a>
+            <a class="tab" href="#earnings" data-tab="earnings"><span data-i18n="tabs.earnings">My earnings</span></a>
+            <a class="tab" href="#hours" data-tab="hours"><span data-i18n="tabs.hours">My working
+                    hours</span><span class="tab-badge tab-badge-alert" id="hoursTabBadge" hidden>!</span></a>
+        </nav>
+
+        <!-- Run 23 §5.4 — until he has answered, this sits at the top of EVERY
+             tab, not only his hours. The gap between deploy and a teacher
+             setting his hours is a cost the owner accepted (D-O6) on the
+             condition that it is SHORTENED AND EXPOSED rather than left silent,
+             and this is the portal's half of exposing it. Keyed on
+             `hours_set` (has he answered at all) — never on `hours_bookable`,
+             or a teacher who deliberately answered "no fixed hours" would be
+             nagged forever for an answer he already gave. -->
+        <div class="notice notice-warn hours-nudge" id="hoursNudge" hidden>
+            <span data-i18n="hours.bannerUnset">You have not set your working hours yet.</span>
+            <a class="btn btn-primary hours-nudge-btn" href="#hours" data-i18n="hours.bannerAction">Set them now</a>
+        </div>
+
+        <!-- Run 24, amendment A12 / owner ruling O-D — A MANAGED TEACHER.
+             He has no My-earnings tab (his pay is settled by his manager, not
+             by Jam3ah — D-D1/D-D3), and this ONE line is what stands in its
+             place, so the absence is explained rather than mysterious. It
+             names his manager and NOTHING ELSE: no figure, no rate, no month,
+             no link to any money surface. It is the SINGLE permitted hit in
+             §5.4's money grep over everything a managed teacher can reach —
+             the text lives in the dictionary (public/instructor/i18n.js), and
+             nothing about money is served to him by the API at all.
+             It sits here, beside the hours nudge, because it must answer
+             "where is my money tab?" on whichever tab he is standing on. -->
+        <div class="notice managed-notice" id="managedNotice" hidden></div>
+
+        <!-- Run 55 — the Android app card, opened by the 📲 chip above. Same
+             slot as the two notices (it must answer "where do I get the app?"
+             on whichever tab he is standing on). Empty until first opened:
+             app.js fetches /api/instructor/app/android then and renders the
+             version line, the Download button (Android browsers only), the
+             four install steps and the test-notification button. -->
+        <section class="notice apk-card" id="apkCard" hidden aria-live="polite"></section>
+
+        <main class="main">
+
+            <!-- ══ My sessions ══ -->
+            <section class="view" id="view-sessions">
+                <!-- Run 65 — STAFF MEETINGS (plan §9). The meetings the office invited
+                     this teacher to: title, time, who else is invited, live / ended,
+                     and Join (he enters the Jam3ah classroom as a moderator — no terms
+                     sheet, no lobby). Rendered by /instructor/meetings.js from
+                     GET /api/instructor/meetings, fetched beside the schedule. Stays
+                     [hidden] while he has none, so this tab paints exactly as before. -->
+                <section class="mtg-wrap" id="mtgWrap" hidden>
+                    <div class="mtg-head">
+                        <span class="section-label" data-i18n="mtg.heading">Staff meetings</span>
+                    </div>
+                    <div class="cards" id="mtgList"></div>
+                </section>
+
+                <!-- Run 20 — session OFFERS (plan §16). A student asked for a class and
+                     the pipeline (or the office) offered it to THIS teacher. He estimates
+                     the length from presets and picks 1–5 start times from a grid the
+                     SERVER computes from his own availability (never free typing), then
+                     accepts or declines. Sits ABOVE the pinned card: an offer is the one
+                     thing on this tab with a clock on it. Shows the student's first name,
+                     what the AI understood, the materials and the preferred dates — no
+                     phone, no price, no rating, no audit trail (rule 2 of app.js). -->
+                <div id="offersWrap" hidden>
+                    <div class="pinned-head">
+                        <span class="section-label" data-i18n="sess.offersLabel">Session offers</span>
+                        <span class="muted small" id="offersCount"></span>
+                    </div>
+                    <p class="lead offers-lead" data-i18n="sess.offersLead">A student asked for a class and it is being
+                        offered to you. Say how long it needs and pick the times you can teach — the student chooses
+                        one.</p>
+                    <div class="cards" id="offersList"></div>
+                </div>
+
+                <div id="pinnedWrap" hidden>
+                    <div class="pinned-head">
+                        <span class="section-label" id="pinnedLabel" data-i18n="sess.pinnedLabel">From your notification</span>
+                        <button type="button" class="mini-btn" id="pinnedClose" data-i18n-aria="sess.pinnedDismiss"
+                            aria-label="Dismiss">✕</button>
+                    </div>
+                    <div id="pinnedCard"></div>
+                </div>
+
+                <div class="seg" id="scopeSeg" role="group" data-i18n-aria="sess.scopeAria"
+                    aria-label="Which sessions to show">
+                    <button type="button" class="seg-btn active" data-scope="upcoming" data-i18n="sess.upcoming">Upcoming</button>
+                    <button type="button" class="seg-btn" data-scope="past" data-i18n="sess.past">Past</button>
+                </div>
+
+                <p class="muted" id="schedLoading" data-i18n="sess.loading">Loading your sessions…</p>
+                <div class="cards" id="schedList"></div>
+                <div class="empty" id="schedEmpty" hidden></div>
+
+                <section class="panel cal-panel">
+                    <div class="panel-head">
+                        <h2 data-i18n="cal.title">Month calendar</h2>
+                        <div class="cal-nav">
+                            <!-- ‹ and › are Bidi_Mirrored, so they point the right way in
+                                 Arabic on their own — do not "fix" them per direction. -->
+                            <button type="button" class="mini-btn" id="calPrev" data-i18n-aria="cal.prev"
+                                aria-label="Previous month">‹</button>
+                            <span class="cal-month" id="calMonthLabel"></span>
+                            <button type="button" class="mini-btn" id="calNext" data-i18n-aria="cal.next"
+                                aria-label="Next month">›</button>
+                            <button type="button" class="mini-btn" id="calToday" data-i18n="cal.today">Today</button>
+                        </div>
+                    </div>
+                    <div class="cal-scroll">
+                        <div class="cal-wrap">
+                            <div class="cal-weekdays" id="calWeekdays"></div>
+                            <div class="cal-grid" id="calGrid"></div>
+                        </div>
+                    </div>
+                    <p class="muted small" id="calNote"></p>
+                </section>
+            </section>
+
+            <!-- ══ Messages (Run 13 — student chat · Run 14 — + the Jam3ah Office thread) ══
+                 A student thread exists once a STUDENT opens one from the app —
+                 teachers reply, they do not start conversations. The office thread
+                 ("Jam3ah Office", kind ops_teacher) is always pinned on top: the
+                 office mentions a session there and the teacher approves/declines
+                 it under the card. The page shows student NAMES only: the API
+                 sends no phone numbers and there is no place here for one to land
+                 (rule 2 of app.js's header). -->
+            <section class="view" id="view-messages" hidden>
+                <div id="msgListWrap">
+                    <p class="lead" data-i18n="msg.lead">Messages from the office and from your students. You see
+                        students' names only — booking and contact details stay with the office.</p>
+                    <div class="cards" id="officeCardWrap"></div>
+                    <p class="muted" id="msgLoading" data-i18n="msg.loading">Loading your messages…</p>
+                    <div class="cards" id="msgThreadList"></div>
+                    <div class="empty" id="msgEmpty" hidden></div>
+                </div>
+
+                <div id="msgThreadWrap" hidden>
+                    <div class="chat-head">
+                        <!-- ‹ is Bidi_Mirrored: in Arabic it renders as › on the
+                             right-hand side, which is the correct "back" arrow there. -->
+                        <button type="button" class="mini-btn" id="msgBackBtn" data-i18n-aria="msg.backAria"
+                            aria-label="Back to all messages">‹ <span data-i18n="msg.back">Back</span></button>
+                        <div class="chat-head-who">
+                            <span class="chat-head-name" id="msgThreadName"></span>
+                            <span class="chat-head-sub" id="msgThreadSub" data-i18n="common.student">Student</span>
+                        </div>
+                    </div>
+                    <div class="chat-msgs" id="msgMsgs"></div>
+                    <!-- Voice recording bar — replaces the composer row while recording. -->
+                    <div class="voice-rec-bar" id="msgVoiceBar" hidden>
+                        <span class="voice-rec-dot"></span>
+                        <span class="voice-rec-label" data-i18n="msg.recording">Recording…</span>
+                        <span class="voice-rec-time" id="msgVoiceTime">0:00</span>
+                        <button type="button" class="btn btn-ghost" id="msgVoiceCancel" data-i18n="common.cancel">Cancel</button>
+                        <button type="button" class="btn btn-primary" id="msgVoiceStop" data-i18n="msg.stop">Stop</button>
+                    </div>
+                    <div class="chat-composer" id="msgComposer">
+                        <label class="chat-attach" for="msgFile" data-i18n-title="msg.attachTitle"
+                            title="Attach a photo or file">📎
+                            <!-- Run 29: .pptx joins the list (the server gate opened in the same
+                                 run). ⚠ .ppt stays out: it uploads but cannot be previewed. -->
+                            <input type="file" id="msgFile"
+                                accept=".jpg,.jpeg,.png,.webp,.heic,.heif,.pdf,.doc,.docx,.pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation"
+                                hidden>
+                        </label>
+                        <button type="button" class="chat-attach" id="msgMicBtn" data-i18n-title="msg.micTitle"
+                            title="Record a voice message">🎤</button>
+                        <textarea id="msgInput" rows="1" maxlength="4000" data-i18n-ph="msg.placeholder"
+                            placeholder="Write a message…"></textarea>
+                        <button type="button" class="btn btn-primary chat-send" id="msgSendBtn" data-i18n="msg.send">Send</button>
+                    </div>
+                    <div class="chat-attach-chip" id="msgFileChip" hidden>
+                        <span id="msgFileChipText"></span>
+                        <button type="button" class="mini-btn" id="msgFileChipX" data-i18n-aria="msg.removeFile"
+                            aria-label="Remove the file">✕</button>
+                    </div>
+                    <!-- A recorded voice note waits here (listen / discard) until Send. -->
+                    <div class="chat-attach-chip voice-chip" id="msgVoiceChip" hidden>
+                        <div id="msgVoiceChipPlayer" class="voice-chip-player"></div>
+                        <button type="button" class="mini-btn" id="msgVoiceChipX" data-i18n-aria="msg.discardRecording"
+                            aria-label="Discard the recording">✕</button>
+                    </div>
+                    <p class="err" id="msgErr"></p>
+                </div>
+            </section>
+
+            <!-- ══ My earnings ══ -->
+            <section class="view" id="view-earnings" hidden>
+                <p class="muted" id="earnLoading" data-i18n="earn.loading">Loading your earnings…</p>
+                <div id="earnBody" hidden>
+                    <div class="notice notice-warn" id="earnRateNotice" hidden></div>
+
+                    <div class="earn-grid">
+                        <div class="earn-card hero">
+                            <span class="earn-label" data-i18n="earn.total">Total earned</span>
+                            <span class="earn-value" id="earnTotal">—</span>
+                        </div>
+                        <div class="earn-card">
+                            <span class="earn-label" data-i18n="earn.paid">Already transferred</span>
+                            <span class="earn-value" id="earnPaid">—</span>
+                        </div>
+                        <div class="earn-card">
+                            <span class="earn-label" data-i18n="earn.pending">Still pending</span>
+                            <span class="earn-value" id="earnPending">—</span>
+                        </div>
+                    </div>
+
+                    <!-- Q7: the teacher sees his own rate — and the 10% cut when it
+                         applies, because that is what explains why the amounts above
+                         are not simply hours × rate. -->
+                    <p class="hint" id="earnRate" hidden></p>
+                    <!-- Run 48 (O8): "Your rate changed on …" — only while a pending month predates the change. -->
+                    <p class="hint" id="earnRateChanged" hidden></p>
+
+                    <p class="muted small" id="earnActivity"></p>
+
+                    <!-- Run 28 (owner decision B14): his rate per package, shown
+                         only when the office has opted him in — 46 of 48
+                         teachers never will, and for them this whole panel stays
+                         hidden. The rate a package pays NEVER varies with class
+                         size (B13), which is why it is one column and not five;
+                         earn.bundleRatesFlat says so, but only to a teacher
+                         whose normal rate IS per-group-size. -->
+                    <section class="panel" id="earnBundlePanel" hidden>
+                        <div class="panel-head"><h2 data-i18n="earn.bundleRatesTitle">Your rate per package</h2></div>
+                        <p class="hint" id="earnBundleHint" data-i18n="earn.bundleRatesHint">Some students pay with a package of hours bought in advance. An hour taken from a package is paid at the rate below instead of your usual rate; every other hour is paid at your usual rate.</p>
+                        <p class="bundle-flat" id="earnBundleFlat" hidden></p>
+                        <div id="bundleRatesWrap"></div>
+                    </section>
+
+                    <section class="panel">
+                        <div class="panel-head"><h2 data-i18n="earn.pendingByMonth">Still pending, by month</h2></div>
+                        <div id="pendingWrap"></div>
+                    </section>
+
+                    <section class="panel">
+                        <div class="panel-head"><h2 data-i18n="earn.transfers">Transfers you received</h2></div>
+                        <div id="payoutsWrap"></div>
+                    </section>
+                </div>
+            </section>
+
+            <!-- ══ My working hours (Run 23 — owner decisions B1/B2/B4/B5) ══ -->
+            <!-- The model flipped: he declares the hours he NORMALLY WORKS, as a
+                 repeating weekly template, with date overrides for one-offs and
+                 his own gap between classes. The week strip, "Same as last
+                 week", the carried banner, the week note and the per-week
+                 confirm all retired with the week-by-week model (D-O6).
+                 Two independent saves on purpose: the TEMPLATE is a draft until
+                 he presses Save (a full replacement, one PUT), while a DATE
+                 CHANGE is its own small record and is written the moment he adds
+                 it — mixing them would make "Save" mean two different things. -->
+            <section class="view" id="view-hours" hidden>
+                <p class="lead" data-i18n-html="hours.lead">Tell us the hours you <strong>normally work</strong>.
+                    The office and your students can book you inside them — and you can change a single day below.</p>
+                <!-- Run 68 (plan §2.5, D8): the server reads these hours in Kuwait time. -->
+                <p class="hint" id="hoursTz" data-i18n="hours.kuwaitTime">All times here are Kuwait time.</p>
+
+                <p class="muted" id="hoursLoading" data-i18n="hours.loading">Loading…</p>
+
+                <div id="hoursBody" hidden>
+                    <!-- The answered-but-empty state (amendment A2): "I have no
+                         fixed working hours" is a REAL answer, and it reads
+                         differently from never having answered. -->
+                    <div class="notice" id="hoursState" hidden></div>
+
+                    <section class="panel">
+                        <div class="panel-head">
+                            <h2 data-i18n="hours.weeklyTitle">The hours you normally work</h2>
+                        </div>
+                        <p class="hint" data-i18n="hours.weeklyHint">The same hours every week. Add a range to a day,
+                            or leave a day empty if you never work then.</p>
+
+                        <div class="week-days" id="weekDays"></div>
+
+                        <div class="buffer-row">
+                            <div class="add-title" data-i18n="hours.bufferTitle">Gap between classes</div>
+                            <div class="buffer-chips" id="bufferChips"></div>
+                            <p class="hint" data-i18n="hours.bufferHint">We will not book you a class that starts
+                                inside this gap after another one.</p>
+                        </div>
+
+                        <div class="save-row">
+                            <button type="button" class="btn btn-primary" id="saveHoursBtn"
+                                data-i18n="hours.save">Save my hours</button>
+                            <span class="hint dirty" id="hoursDirty" data-i18n="hours.notSaved" hidden>Not saved
+                                yet</span>
+                        </div>
+                        <p class="err" id="hoursErr"></p>
+                        <p class="muted small" id="hoursSavedAt"></p>
+                    </section>
+
+                    <section class="panel">
+                        <div class="panel-head"><h2 data-i18n="hours.ovTitle">Change a single day</h2></div>
+                        <p class="hint" data-i18n="hours.ovLead">A day off, or different hours — for that date only.
+                            It replaces your usual hours for that day.</p>
+
+                        <div class="blocks" id="ovList"></div>
+                        <p class="muted small" id="ovWindow"></p>
+
+                        <button type="button" class="btn btn-ghost btn-block" id="ovAddBtn"
+                            data-i18n="hours.ovAdd">+ Change a day</button>
+
+                        <div class="add-row" id="ovForm" hidden>
+                            <div class="add-grid">
+                                <label class="fld fld-day">
+                                    <span data-i18n="hours.ovDate">Date</span>
+                                    <input type="date" id="ovDate">
+                                </label>
+                                <div class="fld fld-kind">
+                                    <div class="seg" id="ovKind" role="group">
+                                        <button type="button" class="seg-btn active" data-kind="off"
+                                            data-i18n="hours.ovKindOff">Day off</button>
+                                        <button type="button" class="seg-btn" data-kind="custom"
+                                            data-i18n="hours.ovKindCustom">Different hours</button>
+                                    </div>
+                                </div>
+                                <label class="fld fld-from ov-times" hidden>
+                                    <span data-i18n="hours.from">From</span>
+                                    <input type="time" id="ovFrom" step="300">
+                                </label>
+                                <label class="fld fld-to ov-times" hidden>
+                                    <span data-i18n="hours.to">To</span>
+                                    <input type="time" id="ovTo" step="300">
+                                </label>
+                                <label class="fld fld-reason">
+                                    <span data-i18n="hours.ovNote">Note (optional)</span>
+                                    <input type="text" id="ovNote" maxlength="200" data-i18n-ph="hours.ovNotePh"
+                                        placeholder="e.g. Travelling">
+                                </label>
+                                <div class="fld fld-add">
+                                    <button type="button" class="btn btn-primary" id="ovSaveBtn"
+                                        data-i18n="hours.addConfirm">Add</button>
+                                </div>
+                                <div class="fld fld-cancel">
+                                    <button type="button" class="btn btn-ghost" id="ovCancelBtn"
+                                        data-i18n="common.cancel">Cancel</button>
+                                </div>
+                            </div>
+                            <p class="err" id="ovErr"></p>
+                        </div>
+                    </section>
+                </div>
+            </section>
+
+        </main>
+
+        <footer class="foot" data-i18n="app.foot">Jam3ah · Instructor portal</footer>
+    </div>
+
+    <!-- Run 37 (owner decisions B1–B8) — "how long was the class?". A sheet
+         that opens over My sessions when any of his completed classes is still
+         waiting for his answer (me.length_checks_open), and from the push's
+         ?lencheck=<id> deep link. One card per class (app.js lenAskCardHtml);
+         "Later" closes it until he opens the portal again. It sits BELOW the
+         toast (z 80 < 90) so "the length is recorded" is readable over it, and
+         ABOVE the two sticky bars. Static strings carry data-i18n like the rest
+         of the page; the cards are rendered from the dictionary by app.js. -->
+    <div class="len-sheet" id="lenSheet" hidden>
+        <div class="len-backdrop" id="lenBackdrop"></div>
+        <div class="len-panel" role="dialog" aria-modal="true" aria-labelledby="lenSheetTitle">
+            <div class="len-head">
+                <h2 id="lenSheetTitle" data-i18n="len.sheetTitle">How long was the class?</h2>
+            </div>
+            <div class="len-body cards" id="lenSheetList"></div>
+            <div class="len-foot">
+                <button type="button" class="btn btn-ghost btn-block" id="lenLaterBtn" data-i18n="len.later">Later</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Run 56 (owner D1–D6) — the meeting-terms sheet. Join on a session card
+         opens it: the TEACHER terms (the current version, from the server), a
+         countdown from SERVER time, and Accept, which works only from N minutes
+         before the start because the server decides (POST …/meeting/accept).
+         After Accept ONE anchor opens Google Meet — the tap is the gesture a
+         browser needs (P12), and inside the staff app it reaches
+         Linking.openURL. The #lenSheet pattern and its classes; app.js writes
+         every value here with textContent. The language switch names each
+         language in itself (lang.toArabic / lang.toEnglish). -->
+    <div class="len-sheet meet-sheet" id="meetSheet" hidden>
+        <div class="len-backdrop" id="meetBackdrop"></div>
+        <div class="len-panel meet-panel" role="dialog" aria-modal="true" aria-labelledby="meetSheetTitle">
+            <div class="len-head meet-head">
+                <div class="meet-head-text">
+                    <h2 id="meetSheetTitle" data-i18n="meet.title">Teacher terms</h2>
+                    <p class="meet-lead" data-i18n="meet.lead">Read the terms and accept them to enter the class.</p>
+                </div>
+                <button type="button" class="meet-close" id="meetCloseBtn" data-i18n-aria="meet.close"
+                    aria-label="Close">✕</button>
+            </div>
+            <div class="len-body meet-body">
+                <div class="meet-info" id="meetInfo" hidden>
+                    <div class="meet-who" id="meetWho"></div>
+                    <div class="meet-meta" id="meetMeta"></div>
+                    <div class="meet-when" id="meetWhen"></div>
+                </div>
+                <div class="meet-clock" id="meetClockWrap" hidden>
+                    <div class="meet-clock-label" id="meetClockLabel"></div>
+                    <div class="meet-clock-digits" id="meetClock"></div>
+                </div>
+                <p class="meet-rule" id="meetRule" hidden></p>
+                <!-- Run 66 — a classroom class on a phone or a tablet: the classroom
+                     draws no screen-share button there (BigBlueButton's own rule —
+                     meetings.js shareScreenOk), so he reads it before he enters.
+                     ABOVE the terms: Accept sits in the fixed footer, so a line below
+                     the terms is off the first screen of a phone and can be skipped
+                     (measured: 1008 px down at 390×844 under the default terms).
+                     app.js renderMeet() shows it. -->
+                <p class="meet-share" id="meetShare" data-i18n="share.needsComputer" hidden>Screen sharing works only
+                    from a computer. To share your screen, join from Chrome, Edge, Firefox or Safari on a laptop or
+                    desktop.</p>
+                <div class="meet-terms-wrap" id="meetTermsWrap" hidden>
+                    <div class="meet-terms-head">
+                        <div class="seg" id="meetLangSeg" role="group">
+                            <button type="button" class="seg-btn" data-mlang="ar" lang="ar"
+                                data-i18n="lang.toArabic">العربية</button>
+                            <button type="button" class="seg-btn" data-mlang="en" lang="en"
+                                data-i18n="lang.toEnglish">English</button>
+                        </div>
+                        <span class="meet-version" id="meetVersion"></span>
+                    </div>
+                    <p class="meet-notice" id="meetNotice" data-i18n="meet.termsChanged" hidden>The terms were just
+                        updated — please read them again.</p>
+                    <div class="meet-terms" id="meetTerms"></div>
+                </div>
+                <p class="meet-status" id="meetStatus"></p>
+            </div>
+            <div class="len-foot meet-foot">
+                <button type="button" class="btn btn-primary btn-block" id="meetAcceptBtn" data-i18n="meet.accept"
+                    disabled hidden>Accept and join</button>
+                <a class="btn btn-primary btn-block meet-open" id="meetOpenLink" target="_blank"
+                    rel="noopener noreferrer" data-i18n="meet.openMeet" hidden>Open Google Meet</a>
+                <button type="button" class="btn btn-ghost btn-block" id="meetRetryBtn" data-i18n="common.tryAgain"
+                    hidden>Try again</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast" hidden></div>
+
+    <!-- i18n.js BEFORE app.js: app.js calls I18N on its first line of render. -->
+    <script src="/instructor/i18n.js"></script>
+    <script src="/voice.js"></script>
+    <!-- Run 29. /links.js before app.js (app.js reads window.Links when it renders
+         a message bubble); /docview.js registers one capture-phase document
+         listener, and is loaded before app.js so a file link still opens in the
+         overlay even if app.js throws on boot. -->
+    <script src="/links.js"></script>
+    <script src="/docview.js"></script>
+    <!-- Run 65 — the staff-meetings card's ONE renderer (shared with the
+         console). After i18n.js, BEFORE app.js, which creates the card. -->
+    <script src="/instructor/meetings.js"></script>
+    <!-- Run 70 — the guided tour: the shared engine, then THIS page's steps. Both
+         after i18n.js and BEFORE app.js, which starts the tour from /me. -->
+    <script src="/instructor/tour.js"></script>
+    <script src="/instructor/tour-steps.js"></script>
+    <script src="/instructor/app.js"></script>
+</body>
+
+</html>

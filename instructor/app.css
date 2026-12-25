@@ -1,0 +1,2895 @@
+/* ═══════════════════════════════════════════
+   Jam3ah — Instructor portal
+   Self-contained. Deliberately NOT importing admin.css: only the design
+   TOKENS below are copied from it, so the two files can never couple.
+   Phone-first — most teachers open this on a phone.
+   ═══════════════════════════════════════════ */
+
+/* NO @import of Google Fonts here (admin.css has one) — but as of Run 22
+   index.html DOES carry a <link> to them, preconnected and display=swap. The
+   reason the rule changed: the portal became Arabic-first, and without a bundled
+   Arabic face every teacher read his own class times in whatever his device
+   happened to have. The families are still named first so a device that already
+   has them never waits, and every stack still ends at the system UI font, so the
+   page is fully usable before (or without) the font request. */
+
+/* ── Design tokens (copied from public/admin/admin.css) ── */
+:root {
+    --bg-primary: #0A0D1A;
+    --bg-secondary: #101428;
+    --bg-card: rgba(16, 20, 40, 0.7);
+    --bg-input: rgba(16, 20, 40, 0.6);
+
+    --text-primary: #F1F3F9;
+    --text-secondary: #9BA3C2;
+    --text-muted: #636D8C;
+
+    --accent-primary: #2E3192;
+    --accent-light: #7B80D4;
+
+    --border-default: rgba(155, 163, 194, 0.12);
+    --border-focus: #2E3192;
+
+    --error-color: #EF4136;
+    --success-color: #22C55E;
+    --warn-color: #F0A62A;
+
+    /* Run 22: 'Noto Kufi Arabic' sits AFTER the Latin faces, not behind a
+       [dir] rule — Outfit and DM Sans carry no Arabic glyphs, so the browser
+       falls through per character and a mixed "17:00 · الرياضيات" line gets the
+       right face on each half with no direction-specific override. */
+    --font-display: 'Outfit', 'Noto Kufi Arabic', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-body: 'DM Sans', 'Noto Kufi Arabic', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 16px;
+}
+
+*,
+*::before,
+*::after {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+html {
+    font-size: 16px;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+    font-family: var(--font-body);
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    min-height: 100vh;
+    /* Nothing on this page may scroll the BODY sideways. Wide content
+       (the month grid) scrolls inside its own container instead. */
+    overflow-x: hidden;
+}
+
+.bg-grid {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    background:
+        radial-gradient(ellipse at top left, rgba(46, 49, 146, 0.10) 0%, transparent 55%),
+        radial-gradient(ellipse at bottom right, rgba(239, 65, 54, 0.04) 0%, transparent 55%);
+}
+
+[hidden] {
+    display: none !important;
+}
+
+/* ── Boot + takeover screens ── */
+.boot,
+.gate {
+    position: relative;
+    z-index: 1;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    padding: 24px;
+    text-align: center;
+    color: var(--text-secondary);
+}
+
+.spinner {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 3px solid var(--border-default);
+    border-top-color: var(--accent-light);
+    animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.gate-card {
+    width: 100%;
+    max-width: 460px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-lg);
+    padding: 28px 22px;
+}
+
+.gate-icon {
+    font-size: 2rem;
+    margin-bottom: 10px;
+}
+
+.gate-card h1 {
+    font-family: var(--font-display);
+    font-size: 1.25rem;
+    color: var(--text-primary);
+    margin-bottom: 10px;
+}
+
+.gate-card p {
+    font-size: 0.95rem;
+    line-height: 1.6;
+}
+
+.gate-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: center;
+    margin-top: 18px;
+}
+
+.gate-actions:empty {
+    display: none;
+}
+
+/* ── Shell ── */
+.app {
+    position: relative;
+    z-index: 1;
+    max-width: 880px;
+    margin: 0 auto;
+    /* Bottom + sides clear the home indicator and the landscape notch. The TOP
+       inset is host-dependent (Safari / Home-Screen install / native WebView —
+       see index.html) and is carried by the sticky header below, not here: a
+       padding on .app would leave the strip under the status bar transparent
+       while the page scrolls beneath a header stuck at top: <inset>. */
+    padding: 0 max(14px, env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom, 0px)) max(14px, env(safe-area-inset-left));
+    /* Rendered height of the sticky header's own row (a 44px chip + 4px above
+       and below). .tabs sticks directly under it, so the two must agree. */
+    --bar-h: 52px;
+}
+
+/* Run 19: STICKY, and the home of the only Log out. Reproduced before this
+   change (real iOS Safari + the native app's WebView, iPhone 17 simulator): the
+   header scrolled away while just .tabs stuck, so 400px down My sessions — or
+   108px down an open Messages thread in the app — there was no Log out on
+   screen at all. The sticky region is kept SMALL on purpose: one row of brand +
+   Log out; the name/subjects line and Notifications live in .top-sub and scroll
+   away like content. Height is fixed so .tabs can compute its own offset. */
+.top {
+    position: sticky;
+    top: 0;
+    z-index: 21;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    height: calc(var(--bar-h) + env(safe-area-inset-top, 0px));
+    /* Where the page DOES sit under the status bar, this pushes the row below
+       the clock and the header itself paints the strip (opaque background), so
+       scrolled content never shows through it. Zero elsewhere. */
+    padding-top: env(safe-area-inset-top, 0px);
+    background: var(--bg-primary);
+}
+
+.brand {
+    font-family: var(--font-display);
+    font-size: 1.15rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.brand-sub {
+    color: var(--accent-light);
+    font-weight: 500;
+}
+
+/* Scrolls with the page (NOT sticky): who he is + the Notifications chip. */
+.top-sub {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 10px;
+    padding: 0 0 10px;
+    border-bottom: 1px solid var(--border-default);
+}
+
+.who {
+    flex: 1 1 220px;
+    min-width: 0;
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+    overflow-wrap: anywhere;
+}
+
+/* Run 22: the language switch joined Notifications here, so the auto margin
+   moved from the chip to the pair — with one chip on each end the row would
+   otherwise spread instead of sitting together at the row's end. */
+.top-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-inline-start: auto;
+}
+
+.chip-btn {
+    font-family: var(--font-body);
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    background: var(--bg-input);
+    border: 1px solid var(--border-default);
+    border-radius: 999px;
+    padding: 7px 14px;
+    /* HIG tap target. Was 31–37px: a thumb missed it on a phone. */
+    min-height: 44px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.chip-btn:hover {
+    border-color: var(--accent-light);
+    color: var(--text-primary);
+}
+
+.chip-btn.on {
+    color: var(--success-color);
+    border-color: rgba(34, 197, 94, 0.4);
+}
+
+/* ── Tabs ── */
+.tabs {
+    display: grid;
+    /* Run 13 added the Messages tab — four across. */
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    position: sticky;
+    /* Directly under the sticky header (.top), whatever the status-bar inset. */
+    top: calc(var(--bar-h) + env(safe-area-inset-top, 0px));
+    z-index: 20;
+    padding: 10px 0;
+    background: var(--bg-primary);
+}
+
+.tab {
+    display: block;
+    text-align: center;
+    text-decoration: none;
+    font-family: var(--font-display);
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+    background: var(--bg-input);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-sm);
+    padding: 10px 6px;
+    white-space: nowrap;
+}
+
+.tab.active {
+    color: #fff;
+    background: var(--accent-primary);
+    border-color: var(--accent-primary);
+}
+
+.main {
+    padding-top: 4px;
+}
+
+/* ⚠ The header + tab bar above are sticky and opaque (52px + ~57px, plus the
+   status-bar inset where there is one). Anything the BROWSER scrolls to by
+   itself — a focused input, an anchor, scrollIntoView() — is otherwise parked
+   underneath them and stops receiving taps entirely (document.elementFromPoint
+   returns the tab, so the tap changes tab instead). Proved twice: the pinned
+   card's ✕ and the availability week chips (Run 23 retired the week chips with
+   the model; the working-hours day cards take their place in this list). Keep
+   this larger than the two sticky bars' rendered height together (measured
+   109px at 390px wide). */
+.hday,
+.seg-btn,
+.btn,
+.mini-btn,
+.blk,
+.blk-del,
+.cal-chip,
+.s-card,
+.panel,
+.fld input,
+.fld select,
+.note-row textarea,
+.chat-composer textarea,
+.chat-head {
+    scroll-margin-top: calc(120px + env(safe-area-inset-top, 0px));
+}
+
+.foot {
+    margin-top: 32px;
+    text-align: center;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+}
+
+/* ── Generic bits ── */
+h2 {
+    font-family: var(--font-display);
+    font-size: 0.98rem;
+    font-weight: 600;
+}
+
+.lead {
+    font-size: 0.9rem;
+    color: var(--text-secondary);
+    line-height: 1.55;
+    margin-bottom: 12px;
+}
+
+.muted {
+    color: var(--text-muted);
+    font-size: 0.88rem;
+}
+
+.small {
+    font-size: 0.78rem;
+}
+
+.hint {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    margin-top: 6px;
+}
+
+.hint.dirty {
+    color: var(--warn-color);
+}
+
+/* Run 28 — the "a package rate is one number whatever the class size" caveat.
+   It is its own statement, not a continuation, but .hint and .muted.small
+   resolve to the SAME size (0.78rem) and the SAME colour (--text-muted), so
+   stacked with no separation it read as a fifth line of the explainer above it.
+   Found by cold-reading the rendered Arabic at 390 px; 152 passing assertions
+   could not see it. The start border is logical, so it flips with the page. */
+.bundle-flat {
+    margin-top: 14px;
+    margin-bottom: 2px;
+    padding-inline-start: 10px;
+    border-inline-start: 2px solid var(--text-muted);
+    color: var(--text-muted);
+    font-size: 0.78rem;
+    line-height: 1.5;
+}
+
+.err {
+    font-size: 0.82rem;
+    color: var(--error-color);
+    margin-top: 8px;
+    min-height: 1px;
+}
+
+.err:empty {
+    display: none;
+}
+
+.section-label {
+    font-family: var(--font-display);
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+}
+
+.panel {
+    background: var(--bg-card);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-md);
+    padding: 14px;
+    margin-top: 16px;
+}
+
+.panel-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.empty {
+    padding: 26px 14px;
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+    line-height: 1.6;
+    background: var(--bg-card);
+    border: 1px dashed var(--border-default);
+    border-radius: var(--radius-md);
+}
+
+.notice {
+    font-size: 0.85rem;
+    line-height: 1.55;
+    padding: 11px 13px;
+    border-radius: var(--radius-sm);
+    background: rgba(123, 128, 212, 0.10);
+    border: 1px solid rgba(123, 128, 212, 0.32);
+    color: var(--text-primary);
+    margin-bottom: 12px;
+}
+
+.notice-warn {
+    background: rgba(240, 166, 42, 0.10);
+    border-color: rgba(240, 166, 42, 0.38);
+}
+
+/* ── Buttons ── */
+/* `a.btn` is used on the gate screen — without this the browser underlines it
+   and it stops reading as a button. */
+.btn {
+    display: inline-block;
+    text-align: center;
+    text-decoration: none;
+    font-family: var(--font-display);
+    font-size: 0.88rem;
+    font-weight: 500;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-default);
+    background: var(--bg-input);
+    color: var(--text-primary);
+    padding: 11px 16px;
+    cursor: pointer;
+}
+
+.btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.btn-primary {
+    background: var(--accent-primary);
+    border-color: var(--accent-primary);
+    color: #fff;
+}
+
+.btn-primary:hover:not(:disabled) {
+    filter: brightness(1.15);
+}
+
+.btn-ghost:hover:not(:disabled) {
+    border-color: var(--accent-light);
+}
+
+.btn-block {
+    display: block;
+    width: 100%;
+}
+
+.mini-btn {
+    font-family: var(--font-body);
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    background: var(--bg-input);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-sm);
+    padding: 6px 10px;
+    cursor: pointer;
+    min-width: 34px;
+}
+
+.mini-btn:hover {
+    border-color: var(--accent-light);
+    color: var(--text-primary);
+}
+
+/* ── Segmented control ── */
+.seg {
+    display: inline-flex;
+    gap: 4px;
+    padding: 4px;
+    background: var(--bg-input);
+    border: 1px solid var(--border-default);
+    border-radius: 999px;
+    margin-bottom: 12px;
+}
+
+.seg-btn {
+    font-family: var(--font-body);
+    font-size: 0.82rem;
+    color: var(--text-secondary);
+    background: transparent;
+    border: 0;
+    border-radius: 999px;
+    padding: 7px 16px;
+    cursor: pointer;
+}
+
+.seg-btn.active {
+    background: var(--accent-primary);
+    color: #fff;
+}
+
+/* ── Session cards ── */
+.cards {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.s-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-default);
+    /* The accent stripe: logical, so it hugs the reading edge in both
+       directions. Every ...-color override below must stay logical too. */
+    border-inline-start: 3px solid var(--accent-light);
+    border-radius: var(--radius-md);
+    padding: 13px 14px;
+}
+
+.s-card.st-completed {
+    border-inline-start-color: var(--success-color);
+}
+
+.s-card.st-cancelled {
+    border-inline-start-color: var(--error-color);
+    opacity: 0.8;
+}
+
+.s-card.pinned {
+    box-shadow: 0 0 0 1px var(--accent-light);
+}
+
+.s-when {
+    font-family: var(--font-display);
+    font-size: 0.95rem;
+    font-weight: 600;
+    margin-bottom: 4px;
+}
+
+.s-card.st-cancelled .s-when {
+    text-decoration: line-through;
+}
+
+.s-who {
+    font-size: 0.92rem;
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
+}
+
+.s-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 7px;
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+}
+
+.s-meta .dot {
+    color: var(--text-muted);
+}
+
+/* Run 43 (I1): the class's permanent number ("#1042") — tabular so a list of
+   cards lines the numbers up; kept LTR inside an Arabic card (the label is
+   already FSI-isolated by I18N.iso, this only fixes the glyph run's direction). */
+.s-meta .s-no {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    color: var(--text-primary);
+    direction: ltr;
+    unicode-bidi: isolate;
+}
+
+.pill {
+    display: inline-block;
+    font-size: 0.7rem;
+    letter-spacing: 0.02em;
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    white-space: nowrap;
+}
+
+.pill-scheduled {
+    color: #A5A8FF;
+    background: rgba(99, 102, 241, 0.16);
+    border-color: rgba(165, 168, 255, 0.35);
+}
+
+.pill-completed {
+    color: #4ADE80;
+    background: rgba(34, 197, 94, 0.14);
+    border-color: rgba(74, 222, 128, 0.35);
+}
+
+.pill-cancelled {
+    color: #F87171;
+    background: rgba(239, 68, 68, 0.12);
+    border-color: rgba(248, 113, 113, 0.35);
+}
+
+.pill-group {
+    color: var(--accent-light);
+    background: rgba(123, 128, 212, 0.14);
+    border-color: rgba(123, 128, 212, 0.35);
+}
+
+.pill-extra {
+    color: var(--warn-color);
+    background: rgba(240, 166, 42, 0.12);
+    border-color: rgba(240, 166, 42, 0.35);
+}
+
+.s-names {
+    margin-top: 6px;
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+    overflow-wrap: anywhere;
+}
+
+.s-focus {
+    margin-top: 9px;
+    padding: 9px 11px;
+    font-size: 0.82rem;
+    line-height: 1.5;
+    color: var(--text-primary);
+    background: rgba(123, 128, 212, 0.09);
+    border-radius: var(--radius-sm);
+    overflow-wrap: anywhere;
+}
+
+.s-focus b {
+    color: var(--accent-light);
+    font-weight: 600;
+}
+
+.s-actions {
+    margin-top: 11px;
+}
+
+.btn-join {
+    display: inline-block;
+    text-decoration: none;
+    text-align: center;
+    font-family: var(--font-display);
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: #fff;
+    background: var(--accent-primary);
+    border-radius: var(--radius-sm);
+    padding: 10px 22px;
+}
+
+.btn-join:hover {
+    filter: brightness(1.15);
+}
+
+.pinned-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 6px;
+}
+
+#pinnedWrap {
+    margin-bottom: 16px;
+    /* The header + tab bar are sticky. Without this, scrollIntoView() parks the
+       pinned card UNDER them and its ✕ becomes un-tappable — elementFromPoint
+       returns the tab, so "dismiss" silently switched tabs instead. Must stay
+       larger than the two sticky bars' rendered height together. */
+    scroll-margin-top: calc(120px + env(safe-area-inset-top, 0px));
+}
+
+/* ── Month calendar ── */
+.cal-nav {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.cal-month {
+    font-family: var(--font-display);
+    font-size: 0.88rem;
+    white-space: nowrap;
+    min-width: 108px;
+    text-align: center;
+}
+
+/* On a PHONE all seven days must be on screen. Widening the grid and letting
+   it scroll sideways (what the admin panel does) hid Thu–Sat behind a scroll
+   the teacher has no reason to suspect — so the phone grid fits instead, and
+   the chip drops the student's name (the cards above already carry it).
+   The sideways scroll stays as the safety net for very narrow screens. */
+.cal-scroll {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+.cal-wrap {
+    min-width: 300px;
+}
+
+.cal-chip-who {
+    display: none;
+}
+
+@media (min-width: 560px) {
+    .cal-wrap {
+        min-width: 600px;
+    }
+
+    .cal-chip-who {
+        display: inline;
+    }
+}
+
+.cal-weekdays,
+.cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.cal-weekdays {
+    gap: 1px;
+    margin-bottom: 1px;
+}
+
+.cal-dayname {
+    padding: 6px 4px;
+    text-align: center;
+    font-family: var(--font-display);
+    font-size: 0.7rem;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+    background: var(--bg-secondary);
+}
+
+.cal-grid {
+    gap: 1px;
+    background: var(--border-default);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+}
+
+.cal-cell {
+    min-height: 76px;
+    padding: 3px;
+    background: var(--bg-card);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.cal-cell.other-month {
+    background: rgba(17, 24, 39, 0.45);
+}
+
+.cal-cell.other-month .cal-daynum {
+    color: var(--text-muted);
+    opacity: 0.6;
+}
+
+.cal-cell.other-month .cal-chip {
+    opacity: 0.55;
+}
+
+.cal-cell.cal-today {
+    box-shadow: inset 0 0 0 1px var(--accent-light);
+}
+
+.cal-daynum {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+}
+
+.cal-cell.cal-today .cal-daynum {
+    color: var(--accent-light);
+}
+
+.cal-chip {
+    display: block;
+    width: 100%;
+    text-align: start;
+    font-family: var(--font-body);
+    padding: 2px 3px;
+    border: 0;
+    border-inline-start: 2px solid transparent;
+    border-radius: 3px;
+    font-size: 0.6rem;
+    line-height: 1.35;
+    cursor: pointer;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+@media (min-width: 560px) {
+    .cal-chip {
+        padding: 3px 5px;
+        border-inline-start-width: 3px;
+        border-radius: 4px;
+        font-size: 0.68rem;
+    }
+
+    .cal-cell {
+        min-height: 82px;
+        padding: 5px;
+        gap: 3px;
+    }
+}
+
+/* A LEFT-TO-RIGHT student name inside the right-to-left month grid. The chip
+   clips at its inline-end — its physical LEFT — which is an Arabic name's
+   logical end but a Latin name's logical START, so "Noor Hassan" rendered
+   "…or Hassan". The truncation is therefore moved OFF the chip and onto the
+   name itself, which carries its own direction: the ellipsis then lands on the
+   name's own end ("Noor Hass…") while the row stays right-to-left, so the time
+   keeps the reading edge it has in every other chip on the grid.
+   ⚠ unicode-bidi: plaintext — the rule that makes .msg-preview correct — does
+   NOT work here, and this was measured, not assumed: userText() has already
+   wrapped the name in FSI…PDI, UAX#9 P2/P3 skip isolates when they look for the
+   first strong character, so plaintext finds none and resolves EVERY chip to
+   left-to-right (all 15 chips in the harness moved). On .cal-chip-who it does
+   nothing at all — an isolate around an isolate.
+   app.js emits this wrapper ONLY for a left-to-right name on the Arabic page,
+   so an Arabic chip and the whole English portal keep their exact markup.
+   ⚠ Bound to the SAME breakpoint that reveals .cal-chip-who, because it is the
+   same decision: below 560 px the chip carries only the time and nothing
+   overflows, so there is nothing to re-home. Measured: scoped this way the
+   phone grid is pixel-identical. Outside the query the wrapper is a bare inline
+   span and contributes nothing. */
+@media (min-width: 560px) {
+    .cal-chip-ltr {
+        display: flex;
+        align-items: baseline;
+        /* the word space the inline layout had; a flex item's own leading space
+           is dropped at the start of its line, so the gap replaces it */
+        gap: 0.3em;
+    }
+
+    .cal-chip-ltr > b {
+        flex: 0 0 auto;
+    }
+
+    .cal-chip-ltr .cal-chip-who {
+        flex: 1 1 auto;
+        min-width: 0;
+        direction: ltr;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+}
+
+.cal-chip:hover {
+    filter: brightness(1.25);
+}
+
+.cal-chip-scheduled {
+    background: rgba(99, 102, 241, 0.16);
+    border-inline-start-color: #A5A8FF;
+    color: #A5A8FF;
+}
+
+.cal-chip-completed {
+    background: rgba(34, 197, 94, 0.14);
+    border-inline-start-color: #4ADE80;
+    color: #4ADE80;
+}
+
+.cal-chip-cancelled {
+    background: rgba(239, 68, 68, 0.12);
+    border-inline-start-color: #F87171;
+    color: #F87171;
+    text-decoration: line-through;
+}
+
+.cal-chip b {
+    font-weight: 600;
+}
+
+/* ── Earnings ── */
+.earn-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+.earn-card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-md);
+    padding: 14px;
+    min-width: 0;
+}
+
+.earn-card.hero {
+    grid-column: 1 / -1;
+    background: linear-gradient(135deg, rgba(46, 49, 146, 0.45), rgba(16, 20, 40, 0.7));
+    border-color: rgba(123, 128, 212, 0.35);
+}
+
+.earn-label {
+    font-size: 0.74rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+}
+
+.earn-value {
+    font-family: var(--font-display);
+    font-size: 1.35rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    overflow-wrap: anywhere;
+}
+
+.earn-card.hero .earn-value {
+    font-size: 1.8rem;
+}
+
+.earn-value .cur {
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+    margin-inline-start: 4px;
+}
+
+#earnActivity {
+    margin-top: 10px;
+}
+
+/* ── Tables (pending months / transfers) ── */
+.tbl-scroll {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+.tbl {
+    width: 100%;
+    min-width: 320px;
+    border-collapse: collapse;
+    font-size: 0.84rem;
+}
+
+.tbl th {
+    text-align: start;
+    font-family: var(--font-display);
+    font-size: 0.7rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    font-weight: 500;
+    padding-block: 6px;
+    padding-inline: 0 10px;
+    border-bottom: 1px solid var(--border-default);
+}
+
+.tbl td {
+    padding-block: 9px;
+    padding-inline: 0 10px;
+    border-bottom: 1px solid var(--border-default);
+    color: var(--text-secondary);
+    vertical-align: top;
+}
+
+.tbl td:first-child {
+    color: var(--text-primary);
+    white-space: nowrap;
+}
+
+.tbl td.num {
+    color: var(--text-primary);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.tbl tr:last-child td {
+    border-bottom: 0;
+}
+
+/* ── My working hours (Run 23) ──
+   The week strip, its four status colours and the "Same as last week" block
+   retired with the week-by-week model (D-O6). `.blocks` / `.blk` / `.blocks-empty`
+   below are KEPT and reused verbatim by the date-changes list — same shape, same
+   affordance (a row with a ✕), so nothing about that interaction had to be
+   re-learned or re-styled. */
+
+/* The cross-tab nudge (plan §5.4). It sits between the tab bar and <main>, so it
+   is the first thing under the tabs on EVERY tab until he answers. */
+.hours-nudge {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 4px;
+}
+
+.hours-nudge>span {
+    flex: 1 1 200px;
+    min-width: 0;
+}
+
+.hours-nudge-btn {
+    flex: 0 0 auto;
+    padding: 8px 14px;
+    font-size: 0.82rem;
+}
+
+/* Run 24 (amendment A12) — the managed teacher's ONE line, standing in for the
+   My-earnings tab he does not have. Same slot and the same vertical rhythm as
+   the hours nudge above it, so the two stack cleanly when both apply. It is a
+   plain .notice, not .notice-warn: nothing is wrong, he is simply paid by
+   somebody else. */
+.managed-notice {
+    margin: 0 0 4px;
+}
+
+/* Run 55 — the Android app card (the 📲 chip's target). A plain .notice in
+   the same slot and rhythm as the two notices above it. Logical properties
+   only: the list indent and the result's border flip with the page. The
+   Download anchor is block-wide on purpose — it is the one control a teacher
+   opens this card for, and a thumb must not miss it on a phone. The result
+   line is its OWN statement under the button (a top rule + its own colour),
+   so it cannot read as a run-on of the button label (the Run 28/34 cold-read
+   defect: two styles resolving to the same size and colour). Kept
+   byte-identical to the console's copy of this block — one component, two
+   surfaces. */
+.apk-card {
+    margin: 0 0 4px;
+}
+
+.apk-card .apk-title {
+    font-family: var(--font-display);
+    font-size: 1rem;
+    font-weight: 600;
+    margin-block-end: 6px;
+}
+
+.apk-card .apk-lead {
+    color: var(--text-secondary);
+    margin-block-end: 10px;
+}
+
+.apk-card .apk-version {
+    font-weight: 500;
+    margin-block-end: 6px;
+}
+
+.apk-card .apk-notes {
+    /* line breaks come as <br> from app.js (one bidi isolate PER LINE — see
+       renderApkCard), never from a preserved newline */
+    color: var(--text-secondary);
+    margin-block-end: 10px;
+}
+
+.apk-card .apk-actions {
+    margin-block: 10px;
+}
+
+.apk-card .apk-download {
+    display: block;
+    width: 100%;
+}
+
+.apk-card .apk-steps {
+    padding-inline-start: 1.4em;
+    margin-block: 10px 0;
+}
+
+.apk-card .apk-steps li {
+    margin-block-end: 6px;
+}
+
+.apk-card .apk-note {
+    margin-block-start: 10px;
+    /* A .hint is --text-muted, which measures 3.4:1 over the card's tinted
+       background (3.77:1 over the page — the pre-existing, accepted figure).
+       This line is the one a teacher MUST read before installing from Play
+       later, so it takes the secondary colour: 6.98:1 measured at 390 px. */
+    color: var(--text-secondary);
+}
+
+.apk-card .apk-open,
+.apk-card .apk-none {
+    margin-block-end: 4px;
+}
+
+.apk-card .apk-fail {
+    color: var(--error-color);
+}
+
+.apk-card .apk-test {
+    margin-block-start: 12px;
+    padding-block-start: 12px;
+    border-block-start: 1px solid var(--border-default);
+}
+
+.apk-card .apk-test .btn {
+    max-width: 100%;
+    white-space: normal;
+}
+
+.apk-card .apk-result {
+    font-size: 0.82rem;
+    line-height: 1.5;
+    color: var(--text-secondary);
+    margin-block-start: 8px;
+}
+
+.apk-card .apk-result:empty {
+    display: none;
+}
+
+.apk-card .apk-result.is-ok {
+    color: var(--success-color);
+}
+
+.apk-card .apk-result.is-muted {
+    color: var(--text-muted);
+}
+
+.apk-card .apk-result.is-err {
+    color: var(--error-color);
+}
+
+/* The tab's "!" — the same badge as the unread counters, in the warning colour,
+   because this one is an ask rather than a count. */
+.tab-badge-alert {
+    background: var(--warn-color);
+    color: #0A0D1A;
+}
+
+/* ── The weekly template ── */
+.week-days {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 12px 0 4px;
+}
+
+.hday {
+    background: var(--bg-input);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-sm);
+    padding: 10px 11px;
+}
+
+.hd-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.hd-name {
+    font-family: var(--font-display);
+    font-size: 0.87rem;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.hd-body {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 7px;
+}
+
+.hw {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-default);
+    border-radius: 999px;
+    padding: 4px 6px 4px 12px;
+}
+
+[dir="rtl"] .hw {
+    padding: 4px 12px 4px 6px;
+}
+
+.hw-range {
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+}
+
+/* The ✕ inside a pill carries no border, but it is a REAL tap target: measured
+   at 23×22px in the first build, which is under any reasonable thumb on a phone
+   — found by measuring the rendered box, not by looking at it. 32px square is
+   the floor; the pill's own vertical padding shrinks to absorb it, so the row
+   does not grow. */
+.hw .blk-del {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 32px;
+    min-height: 32px;
+    padding: 0;
+    border: 0;
+    font-size: 0.8rem;
+}
+
+.hw {
+    padding-block: 2px;
+}
+
+.hd-off {
+    font-size: 0.82rem;
+    color: var(--text-muted);
+    margin-top: 7px;
+}
+
+.hd-full {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    margin-top: 8px;
+}
+
+.hd-add-btn {
+    margin-top: 8px;
+}
+
+.hd-add {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 9px;
+    align-items: end;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border-default);
+}
+
+.hd-add .fld-add,
+.hd-add .fld-cancel {
+    grid-column: auto;
+}
+
+.hd-add .btn {
+    width: 100%;
+}
+
+.hd-err {
+    grid-column: 1 / -1;
+    margin: 0;
+}
+
+/* ── The buffer ── */
+.buffer-row {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border-default);
+}
+
+.buffer-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin: 9px 0 8px;
+}
+
+/* ── Date changes ── */
+#ovWindow {
+    margin-top: 10px;
+}
+
+#ovAddBtn {
+    margin-top: 10px;
+}
+
+#ovForm .fld-kind {
+    grid-column: 1 / -1;
+}
+
+#ovForm .seg {
+    margin-bottom: 0;
+}
+
+#ovForm .fld-add,
+#ovForm .fld-cancel {
+    grid-column: auto;
+}
+
+#ovForm .fld-cancel .btn,
+#ovForm .fld-add .btn {
+    width: 100%;
+}
+
+/* A date input is a left-to-right structure exactly like a time input, and for
+   the same reason (see the [dir="rtl"] time rule above). */
+[dir="rtl"] .fld input[type="date"] {
+    direction: ltr;
+    text-align: right;
+}
+
+.fld input[type="date"] {
+    width: 100%;
+    font-family: var(--font-body);
+    font-size: 0.9rem;
+    color: var(--text-primary);
+    background: var(--bg-input);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-sm);
+    padding: 10px 11px;
+    min-height: 42px;
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+/* ── The offer card's "any time in my working hours" mode ── */
+.mode-row {
+    margin-bottom: 4px;
+}
+
+.preset-chip[disabled] {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.offer-hint-warn {
+    color: var(--warn-color);
+}
+
+.offer-hint-warn .link-btn {
+    margin-inline-start: 6px;
+}
+.blocks {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.blocks:empty {
+    display: none;
+}
+
+.blk {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    background: var(--bg-input);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-sm);
+    padding: 10px 11px;
+}
+
+.blk-main {
+    flex: 1;
+    min-width: 0;
+}
+
+.blk-when {
+    font-size: 0.87rem;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.blk-reason {
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    margin-top: 2px;
+    overflow-wrap: anywhere;
+}
+
+/* The ✕ on a date-change row. It measured 30.4 x 27.6px at 390px — under the
+   32px floor this file set for its twin in `.hw .blk-del` above, and the last
+   control on the working-hours tab still below it.
+   ⚠ This rule is byte-identical to 3bab419, which is why it looked shared and
+   therefore untouchable. It is not shared any more. At 3bab419 `.blk-del` had
+   exactly ONE call site — the availability busy-block list — and Run 23 retired
+   that list with the week model. Today it has exactly TWO, both on this run's
+   own working-hours tab (app.js renderWeekDays and renderOverrides), and a
+   repo-wide grep finds the class nowhere else. So raising it moves no other
+   surface; it moves the two controls it was raised for.
+   The 4.4px is absorbed by dropping this button's own padding, so `.blk`'s row
+   (measured 67px, sized by its two-line text, not by this button) is unchanged. */
+.blk-del {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 32px;
+    min-height: 32px;
+    font-size: 0.85rem;
+    line-height: 1;
+    color: var(--text-muted);
+    background: transparent;
+    border: 1px solid var(--border-default);
+    border-radius: 6px;
+    padding: 0 4px;
+    cursor: pointer;
+}
+
+.blk-del:hover {
+    color: var(--error-color);
+    border-color: var(--error-color);
+}
+
+.blocks-empty {
+    font-size: 0.86rem;
+    color: var(--text-muted);
+    padding: 4px 0 2px;
+}
+
+.add-row {
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border-default);
+}
+
+.add-title {
+    font-family: var(--font-display);
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    margin-bottom: 9px;
+}
+
+.add-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 9px;
+    align-items: end;
+}
+
+.fld {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.fld>span {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+}
+
+.fld-day,
+.fld-reason,
+.fld-add {
+    grid-column: 1 / -1;
+}
+
+.fld.check {
+    flex-direction: row;
+    align-items: center;
+    gap: 7px;
+    padding-bottom: 10px;
+}
+
+.fld.check span {
+    font-size: 0.82rem;
+    color: var(--text-secondary);
+}
+
+.fld.check input {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--accent-primary);
+}
+
+.fld input[type="time"],
+.fld input[type="text"],
+.fld select,
+.note-row textarea {
+    width: 100%;
+    font-family: var(--font-body);
+    font-size: 0.9rem;
+    color: var(--text-primary);
+    background: var(--bg-input);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-sm);
+    padding: 10px 11px;
+    /* iOS shrinks a time/select control to its content otherwise */
+    min-height: 42px;
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+/* The chevron is two 5x5 gradient triangles: the first draws the upper-RIGHT
+   half, the second the upper-LEFT half, so the one placed further from the edge
+   must come first or the arrow points up. */
+.fld select {
+    background-image:
+        linear-gradient(45deg, transparent 50%, var(--text-muted) 50%),
+        linear-gradient(135deg, var(--text-muted) 50%, transparent 50%);
+    background-position: calc(100% - 17px) 50%, calc(100% - 12px) 50%;
+    background-size: 5px 5px, 5px 5px;
+    background-repeat: no-repeat;
+    padding-inline-end: 30px;
+}
+
+/* ⚠ background-position percentages are PHYSICAL and do NOT follow direction.
+   Left as it was, an Arabic teacher got the chevron sitting on top of the day
+   name while the 30px of clear space opened on the empty side. The two
+   positions are SWAPPED as well as mirrored, so the arrow still points down
+   (see the note above). padding-inline-end already moved on its own. */
+[dir="rtl"] .fld select {
+    background-position: 12px 50%, 17px 50%;
+}
+
+/* A time input renders its own HH:MM internally; forcing it left-to-right keeps
+   the hour before the minutes, and text-align:right keeps the value against the
+   reading edge of an Arabic form row. */
+[dir="rtl"] .fld input[type="time"] {
+    direction: ltr;
+    text-align: right;
+}
+
+.fld input:focus,
+.fld select:focus,
+.note-row textarea:focus {
+    outline: none;
+    border-color: var(--border-focus);
+}
+
+.fld input.error,
+.fld select.error {
+    border-color: var(--error-color);
+}
+
+.fld-add .btn {
+    width: 100%;
+}
+
+.note-row {
+    margin-top: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.note-row label {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+}
+
+.note-row textarea {
+    resize: vertical;
+    line-height: 1.5;
+}
+
+.save-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    margin-top: 14px;
+}
+
+.save-row .btn {
+    min-width: 130px;
+}
+
+/* ── Toast ── */
+.toast {
+    position: fixed;
+    left: 50%;
+    bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+    transform: translateX(-50%);
+    z-index: 90;
+    /* Purely informational — it must never eat a tap on the form underneath it
+       (on a phone it lands right on top of the "All day" checkbox). */
+    pointer-events: none;
+    max-width: min(92vw, 420px);
+    font-size: 0.85rem;
+    line-height: 1.45;
+    color: var(--text-primary);
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-default);
+    border-inline-start: 3px solid var(--accent-light);
+    border-radius: var(--radius-sm);
+    padding: 11px 14px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+
+.toast.ok {
+    border-inline-start-color: var(--success-color);
+}
+
+.toast.bad {
+    border-inline-start-color: var(--error-color);
+}
+
+.toast.warn {
+    border-inline-start-color: var(--warn-color);
+}
+
+/* ── Wider screens ── */
+@media (min-width: 560px) {
+    .app {
+        padding: 0 max(20px, env(safe-area-inset-right)) calc(48px + env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-left));
+    }
+
+    .add-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .fld-day {
+        grid-column: 1 / 3;
+    }
+
+    .fld-from,
+    .fld-to {
+        grid-column: auto;
+    }
+
+    .fld-reason {
+        grid-column: 1 / 4;
+    }
+
+    .fld-add {
+        grid-column: 4 / 5;
+    }
+
+    /* Run 23: the day's add-form and the date-change form both open to four
+       columns here; the date and the kind chips still take a full row each,
+       because a date input and a two-word segmented control are the two things
+       that get unreadable when squeezed to a quarter. */
+    .hd-add {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    #ovForm .fld-day {
+        grid-column: 1 / 3;
+    }
+
+    #ovForm .fld-reason {
+        grid-column: 1 / 3;
+    }
+}
+
+@media (min-width: 720px) {
+    .earn-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .earn-card.hero {
+        grid-column: auto;
+    }
+
+    .earn-card.hero .earn-value {
+        font-size: 1.45rem;
+    }
+
+    .cal-cell {
+        min-height: 96px;
+    }
+}
+
+/* ══════════════ Messages (Run 13 — student chat) ══════════════ */
+
+/* Four tabs are tighter than three were — shrink on narrow phones so
+   "My availability" still fits on one line. */
+.tab { position: relative; }
+@media (max-width: 520px) {
+    .tabs { gap: 4px; }
+    .tab { font-size: 0.74rem; padding: 10px 2px; }
+}
+
+/* Unread pill pinned to the tab's OUTER corner so it never widens the label —
+   and never covers it: Run 20 put a badge on "My sessions", the longest tab,
+   and at 390px the old inset position (3px/5px) sat on top of its last letters.
+   Poking 6px above the box is safe: .tabs has 10px of padding there. */
+.tab-badge {
+    position: absolute;
+    top: -6px;
+    inset-inline-end: -3px;
+    min-width: 16px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: var(--error-color);
+    color: #fff;
+    font-family: var(--font-display);
+    font-size: 0.62rem;
+    font-weight: 700;
+    line-height: 1.6;
+    text-align: center;
+}
+
+/* ── Thread list ── */
+.msg-thread { cursor: pointer; }
+.msg-thread:hover { border-color: var(--accent-light); }
+.msg-thread.has-unread { border-color: rgba(239, 65, 54, 0.45); }
+.msg-thread-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.msg-thread-main { flex: 1; min-width: 0; }
+.msg-preview {
+    margin-top: 3px;
+    font-size: 0.82rem;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    /* 100% user text, so it takes its direction from the message itself — the
+       same rule .chat-bubble has carried since Run 13. Without it, an ENGLISH
+       preview inside the Arabic list was clipped from the FRONT ("…he Physics
+       session on Thursday") and its full stop jumped to the head of the line.
+       Found by looking at the rendered page, not in the diff. */
+    unicode-bidi: plaintext;
+}
+.msg-thread-side {
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+}
+.msg-when { font-size: 0.72rem; color: var(--text-muted); }
+.msg-unread {
+    min-width: 20px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--error-color);
+    color: #fff;
+    font-family: var(--font-display);
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-align: center;
+}
+
+/* ── One conversation ── */
+.chat-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 0;
+}
+.chat-head-who { min-width: 0; }
+.chat-head-name {
+    display: block;
+    font-family: var(--font-display);
+    font-weight: 600;
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
+}
+.chat-head-sub { display: block; font-size: 0.75rem; color: var(--text-muted); }
+
+.chat-msgs {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-md);
+    padding: 12px;
+    min-height: 40vh;
+    max-height: 62vh;
+    overflow-y: auto;
+}
+.chat-msg { max-width: 86%; display: flex; flex-direction: column; }
+.chat-msg.from-them { align-self: flex-start; align-items: flex-start; }
+.chat-msg.from-me { align-self: flex-end; align-items: flex-end; }
+.chat-bubble {
+    padding: 8px 12px;
+    border-radius: var(--radius-md);
+    font-size: 0.9rem;
+    line-height: 1.5;
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+    unicode-bidi: plaintext; /* Arabic messages read RTL inside the LTR page */
+}
+.chat-msg.from-them .chat-bubble {
+    background: var(--bg-input);
+    border: 1px solid var(--border-default);
+    border-end-start-radius: 4px;
+}
+.chat-msg.from-me .chat-bubble {
+    background: rgba(46, 49, 146, 0.5);
+    border: 1px solid rgba(123, 128, 212, 0.35);
+    border-end-end-radius: 4px;
+}
+.chat-meta { margin-top: 3px; font-size: 0.68rem; color: var(--text-muted); }
+.chat-img {
+    display: block;
+    max-width: 220px;
+    max-height: 220px;
+    border-radius: var(--radius-sm);
+    margin-top: 6px;
+}
+.chat-file {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 6px;
+    color: var(--accent-light);
+    font-size: 0.85rem;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+.chat-file:hover { text-decoration: underline; }
+
+.chat-composer {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    margin-top: 10px;
+}
+.chat-attach {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-sm);
+    background: var(--bg-input);
+    cursor: pointer;
+    font-size: 1rem;
+}
+.chat-attach:hover { border-color: var(--accent-light); }
+.chat-composer textarea {
+    flex: 1;
+    min-width: 0;
+    resize: none;
+    background: var(--bg-input);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-sm);
+    color: var(--text-primary);
+    font-family: var(--font-body);
+    font-size: 16px; /* 16px stops iOS Safari zooming the page on focus */
+    padding: 10px 12px;
+    max-height: 120px;
+}
+.chat-composer textarea:focus { outline: none; border-color: var(--border-focus); }
+.chat-send { flex-shrink: 0; }
+.chat-attach-chip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+    padding: 6px 10px;
+    background: var(--bg-input);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-sm);
+    font-size: 0.82rem;
+    color: var(--text-secondary);
+    overflow-wrap: anywhere;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Run 14 — the Jam3ah Office thread, approval cards, voice notes
+   ═══════════════════════════════════════════════════════════════════════════ */
+.pill-awaiting {
+    color: var(--warn-color);
+    background: rgba(240, 166, 42, 0.12);
+    border-color: rgba(240, 166, 42, 0.4);
+}
+.pill-office {
+    color: #38BDF8;
+    background: rgba(56, 189, 248, 0.12);
+    border-color: rgba(56, 189, 248, 0.35);
+}
+.s-card.st-awaiting { border-inline-start-color: var(--warn-color); }
+.s-awaiting {
+    margin-top: 9px;
+    padding: 9px 11px;
+    font-size: 0.82rem;
+    line-height: 1.5;
+    color: var(--text-primary);
+    background: rgba(240, 166, 42, 0.1);
+    border-radius: var(--radius-sm);
+}
+.approve-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.approve-actions .btn { flex: 1 1 120px; }
+.btn-danger {
+    background: rgba(239, 65, 54, 0.18);
+    border-color: rgba(239, 65, 54, 0.5);
+    color: #FCA5A5;
+}
+.btn-danger:hover:not(:disabled) { filter: brightness(1.15); }
+.decline-form {
+    margin-top: 11px;
+    padding: 10px;
+    background: var(--bg-input);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-sm);
+}
+.decline-form label { display: block; font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 6px; }
+.decline-form textarea {
+    width: 100%;
+    resize: vertical;
+    background: var(--bg-card);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-sm);
+    color: var(--text-primary);
+    font-family: var(--font-body);
+    font-size: 16px;
+    padding: 9px 11px;
+}
+.decline-form .s-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* Pinned office card */
+.office-thread { border-inline-start-color: #38BDF8; }
+#officeCardWrap { margin-bottom: 10px; }
+
+/* Mention card inside a bubble column */
+.ref-card {
+    min-width: 220px;
+    max-width: 100%;
+    margin-bottom: 4px;
+    padding: 10px 12px;
+    border-radius: var(--radius-md);
+    background: rgba(123, 128, 212, 0.1);
+    border: 1px solid rgba(123, 128, 212, 0.4);
+    font-size: 0.85rem;
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
+}
+.ref-card.ref-unavailable { color: var(--text-muted); border-style: dashed; background: transparent; }
+.ref-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.ref-card-type { font-size: 0.75rem; color: var(--accent-light); font-weight: 600; letter-spacing: 0.02em; }
+.ref-card-name { font-weight: 600; }
+.ref-card-facts { margin-top: 2px; font-size: 0.8rem; color: var(--text-secondary); }
+.ref-card .approve-actions { margin-top: 10px; }
+
+/* Voice notes (markup from /voice.js) */
+button.chat-attach { color: var(--text-primary); font-family: inherit; }
+.voice-rec-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+    padding: 10px 12px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-sm);
+    font-size: 0.85rem;
+}
+.voice-rec-bar .btn { padding: 8px 12px; }
+.voice-rec-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--error-color); animation: voicePulse 1s ease-in-out infinite; flex-shrink: 0; }
+@keyframes voicePulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+.voice-rec-label { flex: 1; }
+.voice-rec-time { font-family: var(--font-display); font-variant-numeric: tabular-nums; }
+.voice-msg {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 200px;
+    padding: 6px 10px;
+    margin-top: 4px;
+    border-radius: var(--radius-md);
+    background: var(--bg-input);
+    border: 1px solid var(--border-default);
+}
+.chat-msg.from-me .voice-msg { background: rgba(46, 49, 146, 0.5); border-color: rgba(123, 128, 212, 0.35); }
+.voice-play {
+    width: 34px; height: 34px; flex-shrink: 0;
+    border-radius: 50%;
+    border: 1px solid var(--border-default);
+    background: var(--accent-primary);
+    color: #fff;
+    font-size: 0.8rem;
+    cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center;
+}
+.voice-track { flex: 1; height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); overflow: hidden; min-width: 80px; }
+.voice-bar { height: 100%; width: 0%; background: var(--accent-light); transition: width 0.2s linear; }
+.voice-time { font-size: 0.72rem; color: var(--text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.voice-msg.voice-error .voice-time { color: var(--error-color); }
+.voice-chip-player { flex: 1; min-width: 0; }
+.voice-chip .voice-msg { margin-top: 0; }
+
+/* HEIC chip bubble (non-Safari): the link flows as text inside a bubble. */
+.chat-file-bubble { display: block; }
+.chat-file.chat-file-plain { display: inline; margin: 0; }
+.chat-file-bubble .muted { display: block; margin-top: 2px; }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Run 15 — the teacher declined: the session is NOT cancelled, it is waiting
+   for the office to reassign or cancel it
+   ═══════════════════════════════════════════════════════════════════════════ */
+.pill-declined {
+    color: #FCA5A5;
+    background: rgba(239, 65, 54, 0.14);
+    border-color: rgba(239, 65, 54, 0.45);
+}
+.s-card.st-declined { border-inline-start-color: rgba(239, 65, 54, 0.8); }
+.s-awaiting.declined { background: rgba(239, 65, 54, 0.1); }
+.s-decline-reason { display: inline-block; margin-top: 4px; color: var(--text-secondary); }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Run 20 — session OFFERS (plan §16): the card, the duration presets, the
+   free-start grid the server computes from his availability, the week strip,
+   the picks. Phone-first: every tappable chip is ≥ 44px tall.
+   ═══════════════════════════════════════════════════════════════════════════ */
+#offersWrap {
+    margin-bottom: 18px;
+    scroll-margin-top: calc(120px + env(safe-area-inset-top, 0px));
+}
+.offers-lead { margin-bottom: 10px; }
+.offer-card { border-inline-start-color: var(--warn-color); }
+.offer-card.st-offer-accepted { border-inline-start-color: var(--success-color); }
+.offer-card.st-offer-expired,
+.offer-card.st-offer-withdrawn,
+.offer-card.st-offer-declined,
+.offer-card.st-offer-cancelled { border-inline-start-color: var(--text-muted); opacity: 0.72; }
+/* The same sticky-bar clearance the session cards get (see the comment on
+   .hday above): a deep-linked offer must not park under the header. */
+.offer-card,
+.preset-chip,
+.slot-chip,
+.wday-chip,
+.link-btn,
+.offer-note,
+.custom-row input { scroll-margin-top: calc(120px + env(safe-area-inset-top, 0px)); }
+
+.offer-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 10px;
+    margin-bottom: 4px;
+}
+.offer-title {
+    font-family: var(--font-display);
+    font-size: 1rem;
+    font-weight: 600;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.offer-title b { font-weight: 700; }
+.pill-level {
+    color: var(--accent-light);
+    background: rgba(123, 128, 212, 0.14);
+    border-color: rgba(123, 128, 212, 0.35);
+    vertical-align: middle;
+}
+.pill-pref {
+    color: var(--warn-color);
+    background: rgba(240, 166, 42, 0.12);
+    border-color: rgba(240, 166, 42, 0.4);
+    white-space: normal;
+}
+.offer-clock {
+    display: inline-block;
+    font-family: var(--font-display);
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: var(--warn-color);
+    background: rgba(240, 166, 42, 0.12);
+    border: 1px solid rgba(240, 166, 42, 0.4);
+    border-radius: 999px;
+    padding: 4px 10px;
+    white-space: nowrap;
+}
+.offer-block {
+    margin-top: 11px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border-default);
+}
+.offer-label {
+    font-family: var(--font-display);
+    font-size: 0.74rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+    margin-bottom: 7px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+}
+.offer-sublabel {
+    display: block;
+    font-size: 0.74rem;
+    color: var(--text-muted);
+    margin: 10px 0 6px;
+}
+.offer-summary {
+    font-size: 0.88rem;
+    line-height: 1.55;
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
+    /* An Arabic summary reads RTL inside the LTR card. */
+    unicode-bidi: plaintext;
+}
+.topic-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+.topic-chip {
+    font-size: 0.74rem;
+    color: var(--text-secondary);
+    background: var(--bg-input);
+    border: 1px solid var(--border-default);
+    border-radius: 999px;
+    padding: 4px 10px;
+    overflow-wrap: anywhere;
+    unicode-bidi: plaintext;
+}
+.offer-lang { margin-top: 6px; }
+.offer-files, .offer-prefs { list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.offer-file {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 10px;
+    font-size: 0.86rem;
+}
+.offer-file-name {
+    color: var(--accent-light);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+    /* A link a thumb can hit. */
+    display: inline-block;
+    padding: 4px 0;
+}
+a.offer-file-name:hover { text-decoration: underline; }
+.offer-file.purged .offer-file-name { color: var(--text-muted); text-decoration: line-through; }
+.offer-prefs li { font-size: 0.86rem; color: var(--text-primary); }
+.offer-prefs li::before { content: '• '; color: var(--text-muted); }
+
+/* Step boxes */
+.offer-step {
+    margin-top: 12px;
+    padding: 11px 12px;
+    background: rgba(123, 128, 212, 0.07);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-sm);
+}
+.offer-hint { margin: -2px 0 8px; }
+.offer-counter {
+    margin-inline-start: auto;
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: none;
+    letter-spacing: 0;
+    color: var(--accent-light);
+    background: rgba(123, 128, 212, 0.14);
+    border-radius: 999px;
+    padding: 2px 9px;
+}
+.offer-counter.full { color: var(--success-color); background: rgba(34, 197, 94, 0.14); }
+
+.preset-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.preset-chip,
+.slot-chip {
+    font-family: var(--font-display);
+    font-size: 0.88rem;
+    font-weight: 500;
+    color: var(--text-primary);
+    background: var(--bg-input);
+    border: 1px solid var(--border-default);
+    border-radius: 999px;
+    min-height: 44px;
+    padding: 9px 15px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.preset-chip:hover, .slot-chip:hover { border-color: var(--accent-light); }
+.preset-chip.active, .slot-chip.active {
+    color: #fff;
+    background: var(--accent-primary);
+    border-color: var(--accent-primary);
+}
+.custom-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 8px;
+    margin-top: 10px;
+}
+.custom-row .fld { flex: 1 1 160px; }
+.custom-row input {
+    width: 100%;
+    font-family: var(--font-body);
+    font-size: 16px; /* stops iOS zooming on focus */
+    color: var(--text-primary);
+    background: var(--bg-input);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-sm);
+    padding: 10px 11px;
+    min-height: 44px;
+}
+.custom-row input:focus { outline: none; border-color: var(--border-focus); }
+.custom-row .btn { min-height: 44px; }
+
+.slot-day { margin-top: 10px; }
+.slot-day-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin-bottom: 7px;
+}
+.slot-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.slot-chips.other { margin-top: 8px; }
+.slot-chip { font-variant-numeric: tabular-nums; padding: 9px 13px; }
+/* Inside the student's preferred band: a warm ring, so the times that fit the
+   student's own wish stand out from the rest of the day. */
+.slot-chip.in-band { border-color: rgba(240, 166, 42, 0.55); }
+.slot-chip.in-band.active { border-color: var(--accent-primary); }
+.link-btn {
+    display: inline-block;
+    font-family: var(--font-body);
+    font-size: 0.82rem;
+    color: var(--accent-light);
+    background: transparent;
+    border: 0;
+    padding: 10px 0 4px;
+    min-height: 40px;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+/* Week strip: 7 days across, even on a phone (48px each at 390px). */
+.week-pick { margin-top: 10px; }
+.wday-row {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 4px;
+}
+.wday-chip {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1px;
+    min-width: 0;
+    min-height: 56px;
+    padding: 5px 2px;
+    font-family: var(--font-body);
+    color: var(--text-primary);
+    background: var(--bg-input);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+}
+.wday-chip:hover:not(:disabled) { border-color: var(--accent-light); }
+.wday-chip.active { background: var(--accent-primary); border-color: var(--accent-primary); color: #fff; }
+.wday-chip:disabled { opacity: 0.4; cursor: not-allowed; }
+.wday-name { font-size: 0.62rem; color: var(--text-muted); letter-spacing: 0.03em; }
+.wday-chip.active .wday-name, .wday-chip.active .wday-n { color: rgba(255, 255, 255, 0.85); }
+.wday-num { font-family: var(--font-display); font-size: 0.95rem; font-weight: 600; line-height: 1.1; }
+.wday-n { font-size: 0.6rem; color: var(--success-color); white-space: nowrap; }
+.wday-chip.none .wday-n { color: var(--text-muted); }
+
+.picks { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--border-default); }
+.picks-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.pick-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.82rem;
+    color: var(--text-primary);
+    background: rgba(46, 49, 146, 0.35);
+    border: 1px solid rgba(123, 128, 212, 0.45);
+    border-radius: 999px;
+    padding-block: 4px;
+    padding-inline: 12px 6px;
+    font-variant-numeric: tabular-nums;
+}
+.pick-x {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    border: 0;
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--text-secondary);
+    font-size: 0.75rem;
+    cursor: pointer;
+}
+.pick-x:hover { background: rgba(239, 65, 54, 0.3); color: #fff; }
+
+.offer-note {
+    width: 100%;
+    resize: vertical;
+    background: var(--bg-input);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-sm);
+    color: var(--text-primary);
+    font-family: var(--font-body);
+    font-size: 16px;
+    padding: 9px 11px;
+    line-height: 1.5;
+}
+.offer-note:focus { outline: none; border-color: var(--border-focus); }
+.offer-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.offer-actions .btn { flex: 1 1 140px; min-height: 46px; }
+.offer-waiting .s-awaiting { margin-top: 10px; }
+
+/* ══════════════ Run 37 — the class-length check (owner decisions B1–B8) ══════════════ */
+/* The sheet: a bottom sheet on a phone, a centred panel from 560px. LOGICAL
+   properties only, like the rest of this file. z-index 80 — above the two
+   sticky bars (.top 21, .tabs 20) and BELOW the toast (90), so "the length is
+   recorded" stays readable over an open sheet. */
+.len-sheet {
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+}
+
+.len-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(4, 6, 16, 0.74);
+}
+
+.len-panel {
+    position: relative;
+    width: 100%;
+    max-width: 560px;
+    /* Never taller than the viewport: the card list scrolls inside. */
+    max-height: calc(100vh - 32px - env(safe-area-inset-top, 0px));
+    display: flex;
+    flex-direction: column;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.5);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.len-head {
+    padding: 16px 16px 6px;
+}
+
+.len-head h2 {
+    font-family: var(--font-display);
+    font-size: 1.1rem;
+    font-weight: 600;
+}
+
+.len-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 6px 16px 12px;
+}
+
+.len-foot {
+    padding: 10px 16px 14px;
+    border-top: 1px solid var(--border-default);
+}
+
+/* The page under the sheet must not scroll with it (a thumb dragging the list
+   would otherwise scroll My sessions behind the backdrop). */
+body.len-sheet-open {
+    overflow: hidden;
+}
+
+@media (min-width: 560px) {
+    .len-sheet {
+        align-items: center;
+        padding: 20px;
+    }
+
+    .len-panel {
+        border-radius: var(--radius-lg);
+        max-height: calc(100vh - 40px);
+    }
+}
+
+/* The question itself (student + date + booked length). */
+.len-q {
+    margin-top: 6px;
+    font-size: 0.92rem;
+    line-height: 1.6;
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
+}
+
+.len-q b {
+    font-weight: 600;
+}
+
+/* The answer control: three chips, the minutes field for shorter/longer, Send.
+   Shared by the sheet's cards and the inline row on a session card. */
+.len-control {
+    margin-top: 10px;
+}
+
+.len-row {
+    margin-top: 10px;
+}
+
+/* 'As booked (60 min)' can be long in Arabic; let the chips wrap their label
+   rather than overflow the card on a 390px phone. */
+.len-control .preset-chip {
+    white-space: normal;
+    text-align: center;
+}
+
+/* The row on a completed session card that opens the control inline. A full-
+   width, finger-sized control in the card's own accent, so it reads as the one
+   thing this card still wants from him. */
+.len-ask-btn {
+    display: block;
+    width: 100%;
+    margin-top: 10px;
+    font-family: var(--font-display);
+    font-size: 0.88rem;
+    font-weight: 600;
+    text-align: start;
+    color: var(--warn-color);
+    background: rgba(240, 166, 42, 0.10);
+    border: 1px solid rgba(240, 166, 42, 0.38);
+    border-radius: var(--radius-sm);
+    padding: 11px 13px;
+    min-height: 44px;
+    cursor: pointer;
+}
+
+.len-ask-btn:hover,
+.len-ask-btn.open {
+    border-color: var(--warn-color);
+}
+
+/* "You answered: …" / "Recorded length: …" under the card's meta line. Its
+   own block with its own colour: a run-on continuation of the line above it
+   is the cold-read defect this project keeps recording (Runs 28/34). */
+.len-line {
+    margin-top: 8px;
+    font-size: 0.82rem;
+    color: var(--text-secondary);
+}
+
+.len-line.len-done {
+    color: var(--success-color);
+}
+
+/* A toast raised while the sheet is open ("the length is recorded", after the
+   first of two answers) sat exactly over the sheet's Later button at 390px —
+   tappable through it (pointer-events: none) but unreadable, and the button
+   under it looked gone. While the sheet is open the toast docks to the TOP
+   edge instead, over the dimmed page header, where it covers nothing live. */
+body.len-sheet-open .toast {
+    bottom: auto;
+    top: calc(16px + env(safe-area-inset-top, 0px));
+}
+
+/* Run 51 (owner T1) — "Trial class" / "حصة تجريبية": a free trial. Teal, its own
+   family (not a status, not a warning); the chip carries no money statement. */
+.pill-trial {
+    color: #5EEAD4;
+    background: rgba(20, 184, 166, 0.14);
+    border-color: rgba(94, 234, 212, 0.35);
+}
+
+/* ══════════════ Run 56 — Join · Copy link · the meeting-terms sheet ══════════════ */
+/* Owner D1–D6 (2026-10-27). LOGICAL properties only, like the rest of this file.
+   The sheet REUSES the Run 37 .len-sheet / .len-backdrop / .len-panel / .len-head
+   / .len-body / .len-foot classes (same bottom sheet, same z 80 below the toast),
+   so only what is new is styled here. */
+
+/* Join and Copy link side by side, wrapping on a narrow phone. Join is now a
+   <button> (it opens the sheet) rather than an <a> to Meet, so it sheds the
+   button chrome .btn-join never needed as an anchor; both are finger-sized. */
+.s-join {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+button.btn-join {
+    border: 0;
+    cursor: pointer;
+}
+
+.s-join .btn-join,
+.s-join .btn-copy {
+    min-height: 44px;
+}
+
+.s-join .btn-copy {
+    padding: 10px 18px;
+}
+
+body.meet-sheet-open {
+    overflow: hidden;
+}
+
+/* The copy toast is raised from a card, but a refusal toast could land while
+   the sheet is up — dock it to the top edge exactly as the length sheet does. */
+body.meet-sheet-open .toast {
+    bottom: auto;
+    top: calc(16px + env(safe-area-inset-top, 0px));
+}
+
+.meet-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.meet-lead {
+    margin-top: 4px;
+    font-size: 0.84rem;
+    line-height: 1.55;
+    color: var(--text-secondary);
+}
+
+.meet-close {
+    flex: 0 0 auto;
+    min-width: 44px;
+    min-height: 44px;
+    font-size: 1rem;
+    color: var(--text-secondary);
+    background: var(--bg-input);
+    border: 1px solid var(--border-default);
+    border-radius: 999px;
+    cursor: pointer;
+}
+
+.meet-close:hover {
+    border-color: var(--accent-light);
+    color: var(--text-primary);
+}
+
+.meet-info {
+    margin-top: 4px;
+}
+
+.meet-who {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
+}
+
+.meet-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 4px;
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+}
+
+.meet-meta .dot {
+    color: var(--text-muted);
+}
+
+.meet-when {
+    margin-top: 4px;
+    font-size: 0.84rem;
+    color: var(--text-secondary);
+}
+
+/* The countdown: the label above, the figure big and tabular so the digits
+   do not jitter as they change. */
+.meet-clock {
+    margin-top: 14px;
+    padding: 12px 14px;
+    text-align: center;
+    background: rgba(123, 128, 212, 0.09);
+    border: 1px solid rgba(123, 128, 212, 0.22);
+    border-radius: var(--radius-md);
+}
+
+.meet-clock-label {
+    font-size: 0.82rem;
+    color: var(--text-secondary);
+}
+
+.meet-clock-digits {
+    margin-top: 4px;
+    font-family: var(--font-display);
+    font-size: 1.75rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
+}
+
+/* "11 يوماً · 02:00:00" nearly fills a 320px sheet at the full size. */
+@media (max-width: 360px) {
+    .meet-clock-digits {
+        font-size: 1.45rem;
+    }
+}
+
+.meet-rule {
+    margin-top: 10px;
+    font-size: 0.85rem;
+    line-height: 1.6;
+    color: var(--text-secondary);
+}
+
+.meet-terms-wrap {
+    margin-top: 14px;
+}
+
+.meet-terms-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.meet-terms-head .seg {
+    margin-bottom: 0;
+}
+
+.meet-version {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+}
+
+.meet-notice {
+    margin-bottom: 8px;
+    font-size: 0.84rem;
+    line-height: 1.55;
+    color: var(--warn-color);
+    background: rgba(240, 166, 42, 0.10);
+    border: 1px solid rgba(240, 166, 42, 0.38);
+    border-radius: var(--radius-sm);
+    padding: 8px 11px;
+}
+
+/* The terms as the office wrote them: their own line breaks kept (pre-wrap),
+   their own direction (app.js sets dir/lang per language shown). */
+.meet-terms {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    text-align: start;
+    font-size: 0.88rem;
+    line-height: 1.75;
+    color: var(--text-primary);
+    background: var(--bg-input);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-sm);
+    padding: 12px 13px;
+}
+
+.meet-status {
+    margin-top: 12px;
+    font-size: 0.85rem;
+    line-height: 1.55;
+    color: var(--text-secondary);
+}
+
+.meet-status:empty {
+    display: none;
+}
+
+/* Run 66 — "screen sharing works only from a computer", on a classroom class
+   opened from a phone or a tablet. An information note, not a warning: the
+   accent tint of the countdown box, a reading-edge stripe, and the secondary
+   text colour (≥ 4.5:1 on this panel, measured). */
+.meet-share {
+    margin-top: 12px;
+    padding: 9px 12px;
+    font-size: 0.84rem;
+    line-height: 1.6;
+    color: var(--text-secondary);
+    background: rgba(123, 128, 212, 0.09);
+    border: 1px solid rgba(123, 128, 212, 0.22);
+    border-inline-start: 3px solid var(--accent-light);
+    border-radius: var(--radius-sm);
+    overflow-wrap: anywhere;
+}
+
+/* ══ Run 65 — staff meetings (the card at the top of My sessions) ══
+   ONE renderer for the portal and the console (/instructor/meetings.js), so
+   public/manager/app.css carries this same block. .btn-join is the session
+   card's own button (above); only the meeting-specific rules live here. */
+.mtg-wrap {
+    margin-bottom: 16px;
+}
+
+.mtg-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 6px;
+}
+
+/* A meeting is not a class: its stripe takes the warn family, so the card never
+   reads as one more session in the list below it. Live → the success colour;
+   ended / did not take place → muted. Logical border, so it hugs the reading
+   edge in Arabic exactly as in English. */
+.mtg-card {
+    border-inline-start-color: var(--warn-color);
+}
+
+.mtg-card.mtg-live {
+    border-inline-start-color: var(--success-color);
+}
+
+.mtg-card.mtg-past {
+    border-inline-start-color: var(--text-muted);
+}
+
+/* The title is staff-typed text in either script (dir="auto" on the node). It
+   and the time line must NOT resolve to the same size and colour, or the two
+   read as one run-on line (the Run 28 lesson) — so the time is the smaller,
+   secondary line here. */
+.mtg-title {
+    font-family: var(--font-display);
+    font-size: 0.98rem;
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
+    margin-bottom: 3px;
+}
+
+.mtg-card .s-when {
+    font-size: 0.86rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+}
+
+.mtg-card.st-cancelled .mtg-title {
+    text-decoration: line-through;
+}
+
+.mtg-line {
+    margin-top: 6px;
+    font-size: 0.8rem;
+    line-height: 1.5;
+    color: var(--text-secondary);
+    overflow-wrap: anywhere;
+}
+
+/* The notes keep the office's own line breaks. */
+.mtg-notes {
+    margin-top: 9px;
+    padding: 9px 11px;
+    font-size: 0.82rem;
+    line-height: 1.5;
+    color: var(--text-primary);
+    background: rgba(123, 128, 212, 0.09);
+    border-radius: var(--radius-sm);
+    overflow-wrap: anywhere;
+}
+
+.mtg-notes b {
+    color: var(--accent-light);
+    font-weight: 600;
+}
+
+.mtg-notes-text {
+    white-space: pre-wrap;
+    margin-top: 2px;
+}
+
+.mtg-rec-label {
+    margin-inline-end: 6px;
+}
+
+/* "1 · 2" — the parts, in the reader's direction (dir on the node), one isolate. */
+.mtg-parts {
+    unicode-bidi: isolate;
+}
+
+.mtg-parts .dot {
+    margin: 0 2px;
+    color: var(--text-muted);
+}
+
+/* A recording link is a real tap target, even a bare part number: 44 px
+   square at the least (Apple's touch guidance), centred on its digit. */
+.mtg-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 6px;
+    color: var(--accent-light);
+    font-weight: 600;
+    text-decoration: underline;
+}
+
+.mtg-warn {
+    margin-top: 4px;
+    font-size: 0.78rem;
+    line-height: 1.5;
+    color: var(--warn-color);
+}
+
+/* ⚠ An author `display` beats the [hidden] attribute, so the hidden rule is
+   restated — a cancelled or closed meeting must not keep an empty flex row. */
+.mtg-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 11px;
+}
+
+.mtg-actions[hidden],
+.mtg-opens[hidden] {
+    display: none;
+}
+
+.mtg-actions .btn-join {
+    min-height: 44px;
+    border: 0;
+    cursor: pointer;
+}
+
+.mtg-actions .btn-join:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    filter: none;
+}
+
+.mtg-opens {
+    margin-top: 6px;
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+}
+
+/* Run 66 — ONE line above the cards on a phone or a tablet: the classroom
+   draws no screen-share button there (meetings.js shareScreenOk). The join
+   sheet's .meet-share look; the console carries the same rule. */
+.mtg-share {
+    padding: 9px 12px;
+    font-size: 0.82rem;
+    line-height: 1.6;
+    color: var(--text-secondary);
+    background: rgba(123, 128, 212, 0.09);
+    border: 1px solid rgba(123, 128, 212, 0.22);
+    border-inline-start: 3px solid var(--accent-light);
+    border-radius: var(--radius-sm);
+    overflow-wrap: anywhere;
+}
+
+.mtg-chip-live {
+    color: #4ADE80;
+    background: rgba(34, 197, 94, 0.14);
+    border-color: rgba(74, 222, 128, 0.35);
+}
+
+.mtg-chip-ended,
+.mtg-chip-missed {
+    color: var(--text-secondary);
+    background: rgba(148, 163, 184, 0.12);
+    border-color: rgba(148, 163, 184, 0.3);
+}
+
+.mtg-chip-cancelled {
+    color: #F87171;
+    background: rgba(239, 68, 68, 0.12);
+    border-color: rgba(248, 113, 113, 0.35);
+}
