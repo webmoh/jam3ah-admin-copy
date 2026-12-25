@@ -1,0 +1,14 @@
+# Jam3ah admin manual — build stamp. Written by `node scripts/help-build.js pdf`; read by
+# `npm run verify:help` and by the Help tab's generation line. Do not edit by hand.
+generated_at: 2026-12-25
+source_sha256: c1cc20032f5c6505b58c4f1f2a916b402abad1e34c1ff8d0339770238df9a950
+panel_sha256: 95fc95e501ad26ba3ad0a5262cdcd91cc686dd995fbdf0bd4846ab71bf1e40aa
+manual_sha256: 5c7737bd928c0b42ddc4b29ebceb3ac75d8e479ef6eea4413928251e3b156348
+shots_sha256: f2e36cdad1e6253c94eb9eac2d8d51013d0b70429c525ba838d9c846cbf32c58
+shots: 461
+shots_bytes: 20825771
+pdf_pages: 970
+pdf_bytes: 29602262
+pdf_outline_items: 1167
+toc_pages_resolved: 133
+pdf_jpeg: 223 of 461 pictures, quality 0.9, min gain 0.15
