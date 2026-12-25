@@ -105,6 +105,24 @@
          profile's block and the application's Contract line — same `defer`
          reasoning. admin.js only calls window.HrContracts (styles in admin.css). -->
     <script src="/hrcontracts.js" defer></script>
+    <!-- ═══ Accounting redesign (v4.2) — the Accounting section body ═══════════
+         Ten tabs, the real chart of accounts, fake data; the source design is kept
+         untouched in /accounting-redesign/. acctnew-mount.js is the ONLY seam: it
+         renders JamAcctNew inside #view-accounting and hides the legacy sub-tabs,
+         so admin.js is not edited and every other section is unchanged. -->
+    <link rel="stylesheet" href="/acct-new/acct-new.css">
+    <link rel="stylesheet" href="/acct-new/acctnew-mount.css">
+    <script src="/acct-new/acct-core.js" defer></script>
+    <script src="/acct-new/acct-paylinks.js" defer></script>
+    <script src="/acct-new/acct-lectures.js" defer></script>
+    <script src="/acct-new/acct-entries.js" defer></script>
+    <script src="/acct-new/acct-expenses.js" defer></script>
+    <script src="/acct-new/acct-payable.js" defer></script>
+    <script src="/acct-new/acct-pricing.js" defer></script>
+    <script src="/acct-new/acct-settings.js" defer></script>
+    <script src="/acct-new/acct-misc.js" defer></script>
+    <!-- LAST: needs every acct-*.js above to have registered its tab. -->
+    <script src="/acct-new/acctnew-mount.js" defer></script>
 </head>
 
 <body>
@@ -7089,3 +7107,4 @@
 </body>
 
 </html>
+
