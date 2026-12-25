@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mockup — Accounting → Teacher rates</title>
+<!-- MOCKUP ONLY. A stand-alone page that shows the shape of one new Accounting tab.
+     It is not wired into the panel and nothing on it saves. Tokens below are the
+     same ones admin.css defines; the .an-* styles are the redesign's own file, so
+     this page looks exactly like the panel it will live in. -->
+<style>
+:root{--bg-primary:#0A0D1A;--bg-secondary:#101428;--bg-card:rgba(16,20,40,.7);--bg-input:rgba(16,20,40,.6);--border-default:rgba(155,163,194,.12);--border-focus:#2E3192;--accent-primary:#2E3192;--accent-light:#7B80D4;--accent-glow:rgba(46,49,146,.3);--text-primary:#F1F3F9;--text-secondary:#9BA3C2;--text-muted:#636D8C;--success-color:#22C55E;--error-color:#EF4136;--font-display:'Outfit',sans-serif;--font-body:'DM Sans',sans-serif;--radius-sm:8px;--radius-md:12px;--radius-lg:16px;--space-xs:4px;--space-sm:8px;--space-md:16px;--space-lg:24px;--space-xl:32px}
+body{margin:0;background:var(--bg-primary);color:var(--text-primary);font-family:var(--font-body);padding:24px}
+.an-root{max-width:1220px;margin:0 auto}
+.mk-banner{display:flex;align-items:center;gap:10px;background:rgba(245,158,11,.10);border:1px solid rgba(245,158,11,.35);color:#FBBF24;border-radius:var(--radius-sm);padding:9px 14px;font-size:.82rem;margin-bottom:var(--space-md);font-family:var(--font-display)}
+.mk-cell{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--text-primary);font-weight:500}
+.mk-cell small{display:block;color:var(--text-muted);font-size:.68rem;font-weight:400}
+.an-table td.mk-num,.an-table th.mk-num{text-align:right}
+.an-table th.mk-num{white-space:nowrap}
+.an-table tbody tr:hover td{background:rgba(155,163,194,.05)}
+.mk-total td{border-top:1px solid var(--border-default);font-weight:600;color:var(--text-primary)}
+.mk-key{display:flex;gap:18px;flex-wrap:wrap;margin-top:var(--space-sm);font-size:.78rem;color:var(--text-muted)}
+.mk-key b{color:var(--text-secondary);font-weight:500}
+.mk-legend{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:var(--space-sm)}
+.mk-chip{font-size:.7rem;font-family:var(--font-display);padding:2px 8px;border-radius:999px;background:rgba(155,163,194,.15);color:var(--text-secondary)}
+</style>
+<link rel="stylesheet" href="/acct-new/acct-new.css">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+</head>
+<body>
+<div class="an-root">
+
+  <div class="mk-banner">⚠ MOCKUP — شكل مقترح لتاب جديد. مش متوصل بالقسم، ومفيش أي حفظ. البيانات وهمية.</div>
+
+  <div class="an-head">
+    <h2>Accounting</h2>
+    <div class="an-actions">
+      <button class="an-btn primary">+ Teacher rate</button>
+      <button class="an-btn">⬇ Export ▾</button>
+    </div>
+  </div>
+
+  <div class="an-subtabs" id="anTabs">
+    <button class="an-subtab">Payment links <span class="an-tag">AS IS</span></button>
+    <button class="an-subtab">Lectures <span class="an-tag">NEW</span></button>
+    <button class="an-subtab">Entries</button>
+    <button class="an-subtab">Expenses</button>
+    <button class="an-subtab">Employees <span class="an-tag">AS IS</span></button>
+    <button class="an-subtab">Payable <span class="an-tag">replaces Payroll</span></button>
+    <button class="an-subtab active">Teacher rates <span class="an-tag">NEW</span></button>
+    <button class="an-subtab">Pricing</button>
+    <button class="an-subtab">Ledger <span class="an-tag">AS IS</span></button>
+    <button class="an-subtab">Settings</button>
+    <button class="an-subtab">Reports <span class="an-tag">AS IS</span></button>
+  </div>
+
+  <p class="an-note">What the platform pays each teacher, per hour, for every rate the platform sells. A teacher's rate is a KWD amount per hour — not a percentage — and it differs from teacher to teacher and from one rate to another. The teacher's invoice in <b>Lectures</b> and <b>Payable</b> reads its amount from this table.</p>
+
+  <div class="an-strip">
+    <div class="an-stat"><b>7</b><span>rate types</span></div>
+    <div class="an-stat"><b>4</b><span>teachers</span></div>
+    <div class="an-stat"><b>5.000 – 7.830</b><span>commission per hour (KWD)</span></div>
+    <div class="an-stat"><b>6.750 – 11.000</b><span>margin per hour (KWD)</span></div>
+  </div>
+
+  <div class="an-filters">
+    <div class="mk-legend"><span class="mk-chip">Each cell = teacher's rate per hour (KWD)</span><span class="mk-chip">Hover a row to read it across all rates</span></div>
+  </div>
+
+  <div class="an-tablewrap">
+    <table class="an-table">
+      <thead>
+        <tr>
+          <th>Teacher</th>
+          <th class="mk-num">Normal hour</th>
+          <th class="mk-num">First Hour</th>
+          <th class="mk-num">Extra Hour</th>
+          <th class="mk-num">Quick Support</th>
+          <th class="mk-num">Focus</th>
+          <th class="mk-num">Progress</th>
+          <th class="mk-num">Intensive</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody id="mkRows"></tbody>
+    </table>
+  </div>
+
+  <div class="an-card">
+    <h3>What the student pays vs what the teacher takes — per hour</h3>
+    <div class="an-tablewrap" style="margin-bottom:0">
+      <table class="an-table">
+        <thead>
+          <tr>
+            <th>Rate</th>
+            <th class="mk-num">Student pays / hour</th>
+            <th class="mk-num">Teacher takes / hour</th>
+            <th class="mk-num">Margin / hour</th>
+            <th>Package</th>
+          </tr>
+        </thead>
+        <tbody id="mkTypes"></tbody>
+      </table>
+    </div>
+    <p class="an-note" style="margin:var(--space-md) 0 0">Margin = what the student pays per hour − what the teacher takes per hour. The teacher's figure shown here is the lowest and the highest across the four teachers.</p>
+  </div>
+
+  <div class="mk-key">
+    <span><b>Normal hour</b> — a single hour bought on its own</span>
+    <span><b>First Hour</b> / <b>Extra Hour</b> — the two halves of a split single hour</span>
+    <span><b>Packages</b> — Quick Support 2 h · Focus 4 h · Progress 8 h · Intensive 17 h</span>
+  </div>
+</div>
+
+<script>
+/* Demo numbers only — nothing here comes from the platform. */
+var TEACHERS = [
+  { name: 'Teacher One',   rates: [7.00, 6.80, 6.50, 7.83, 6.90, 6.20, 5.60], active: true },
+  { name: 'Teacher Two',   rates: [6.50, 6.30, 6.10, 7.20, 6.40, 5.80, 5.20], active: true },
+  { name: 'Teacher Three', rates: [7.50, 7.30, 7.00, 7.83, 7.10, 6.50, 5.90], active: true },
+  { name: 'Teacher Four',  rates: [6.00, 5.80, 5.60, 6.60, 5.90, 5.40, 5.00], active: false }
+];
+
+var TYPES = [
+  { key: 'Normal hour',   price: 15.70, pkg: 'Single hour' },
+  { key: 'First Hour',    price: 15.70, pkg: 'Split single hour' },
+  { key: 'Extra Hour',    price: 14.40, pkg: 'Split single hour' },
+  { key: 'Quick Support', price: 16.00, pkg: '2 hours · 32.000 KWD' },
+  { key: 'Focus',         price: 15.50, pkg: '4 hours · 62.000 KWD' },
+  { key: 'Progress',      price: 15.00, pkg: '8 hours · 120.000 KWD' },
+  { key: 'Intensive',     price: 14.58, pkg: '17 hours · 250.000 KWD' }
+];
+
+function kwd(n) { return n.toFixed(3); }
+
+var rows = document.getElementById('mkRows');
+TEACHERS.forEach(function (t) {
+  var tr = document.createElement('tr');
+  if (!t.active) tr.className = 'an-dim';
+  var html = '<td><strong>' + t.name + '</strong></td>';
+  t.rates.forEach(function (r) {
+    html += '<td class="mk-num mk-cell">' + kwd(r) + '</td>';
+  });
+  html += '<td>' + (t.active
+    ? '<span class="an-badge ok">Active</span>'
+    : '<span class="an-badge bad">Disabled</span>') + '</td>';
+  tr.innerHTML = html;
+  rows.appendChild(tr);
+});
+
+var types = document.getElementById('mkTypes');
+TYPES.forEach(function (ty, i) {
+  var vals = TEACHERS.filter(function (t) { return t.active; }).map(function (t) { return t.rates[i]; });
+  var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
+  var tr = document.createElement('tr');
+  tr.innerHTML =
+    '<td><strong>' + ty.key + '</strong></td>' +
+    '<td class="mk-num mk-cell">' + kwd(ty.price) + '</td>' +
+    '<td class="mk-num mk-cell">' + kwd(lo) + ' – ' + kwd(hi) + '</td>' +
+    '<td class="mk-num mk-cell">' + kwd(ty.price - hi) + ' – ' + kwd(ty.price - lo) + '</td>' +
+    '<td>' + ty.pkg + '</td>';
+  types.appendChild(tr);
+});
+</script>
+</body>
+</html>
