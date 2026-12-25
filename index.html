@@ -105,6 +105,14 @@
          profile's block and the application's Contract line — same `defer`
          reasoning. admin.js only calls window.HrContracts (styles in admin.css). -->
     <script src="/hrcontracts.js" defer></script>
+    <!-- ═══ Demo data — this copy has no backend ═══════════════════════════════
+         Every list on the real platform comes from /api/..., which does not exist
+         here, so the sections opened with "Failed to load ...". demo-data.js
+         answers those GETs from constants inside the file (invented names, phones
+         and amounts) so the pages open with data you can click through. It is
+         plain, not deferred, so it is installed before admin.js runs. Delete this
+         one line and the copy is a plain frontend shell again. -->
+    <script src="/demo/demo-data.js"></script>
     <!-- ═══ Accounting redesign (v4.2) — the Accounting section body ═══════════
          Ten tabs, the real chart of accounts, fake data; the source design is kept
          untouched in /accounting-redesign/. acctnew-mount.js is the ONLY seam: it
