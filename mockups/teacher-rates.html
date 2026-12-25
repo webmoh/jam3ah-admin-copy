@@ -251,10 +251,11 @@ function renderPkgs() {
     var derived = { per: tdPer, take: tdTake, mar: tdMar };
     function refresh() {
       var per = p.hours > 0 ? p.price / p.hours : 0;
-      var t1 = rateRange(0), t5 = rateRange(4);
-      derived.per.textContent = kwd(per);
-      derived.take.textContent = t1 ? kwd(t1.lo) + ' – ' + kwd(t1.hi) : '–';
-      derived.mar.textContent = t1 ? kwd(per - t1.hi) + ' – ' + kwd(per - t1.lo) : '–';
+      var t1 = rateRange(0);
+      var blank = !(p.price > 0) || !(p.hours > 0);
+      derived.per.textContent = blank ? '—' : kwd(per);
+      derived.take.textContent = t1 ? kwd(t1.lo) + ' – ' + kwd(t1.hi) : '—';
+      derived.mar.textContent = (blank || !t1) ? '—' : kwd(per - t1.hi) + ' – ' + kwd(per - t1.lo);
     }
 
     [['hours', 'Hours', 1], ['price', 'Bundle price', 0.001]].forEach(function (f) {
