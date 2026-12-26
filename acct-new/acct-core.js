@@ -24,8 +24,8 @@
     payzah: '1110 Payzah (uncleared)', deema: '1120 Deema (uncleared)',
     stud: '2100 Student credit balances', tpay: '2200 Teacher payables',
     rev: '4100 Class revenue', disc: '4800 Discounts (contra)', refrev: '4900 Refunds and credits given back (contra)',
-    tcost: '5100 Teacher pay', fee: '5200 Payment gateway fees', exp: '5400 Operating expenses'
-  };
+    tcost: '5100 Teacher pay', fee: '5200 Payment gateway fees', exp: '5400 Operating expenses',
+    other: '4400 Other income', wamd: '1130 Wamd (not yet confirmed)' };
 
 
   function money(n) { return (Math.round((+n || 0) * 1000) / 1000).toFixed(3); }
@@ -113,18 +113,109 @@
   store.post = function (src, date, memo, lines) {
     var dr = 0, cr = 0; lines.forEach(function (l) { dr += l.dr || 0; cr += l.cr || 0; });
     if (Math.abs(dr - cr) > 0.0005) throw new Error('Entry not balanced: Dr ' + money(dr) + ' / Cr ' + money(cr));
-    var e = { id: 'E-' + ('000' + store._id++).slice(-4), date: date, memo: memo, src: src, lines: lines.map(function (l) { return { acct: l.acct, dr: r3(l.dr || 0), cr: r3(l.cr || 0) }; }) };
+    var e = { id: 'E-' + ('000' + store._id++).slice(-4), date: date, memo: memo, src: src, state: 'review', void: null, changes: [], lines: lines.map(function (l) { return { acct: l.acct, dr: r3(l.dr || 0), cr: r3(l.cr || 0) }; }) };
     store.entries.push(e); return e.id;
   };
+  // Accounting has no delete (manual p.511): a wrong entry is voided with a reason
+  // and the row stays, marked, so the history is complete.
   store.remove = function (id, why) {
-    var i = store.entries.map(function (e) { return e.id; }).indexOf(id); if (i < 0) return;
-    var e = store.entries.splice(i, 1)[0];
-    store.audit.unshift({ at: TODAY + ' 12:00', by: ME, action: 'Entry deleted (undo)', entry: e.id, memo: e.memo, src: e.src.label, why: why || '' });
+    var e = store.entry(id);
+    if (!e || e.void) return null;
+    e.void = { at: TODAY, by: ME, why: why || '' };
+    store.audit.unshift({ at: TODAY + ' 12:00', by: ME, action: 'Entry voided', entry: e.id, memo: e.memo, src: e.src.label, why: why || '' });
+    return e;
+  };
+  store.live = function () { return store.entries.filter(function (e) { return !e.void; }); };
+  store.record = function (id) {
+    var e = store.entry(id); if (!e || e.void) return null;
+    e.state = 'recorded'; e.recordedAt = TODAY; e.recordedBy = ME;
+    store.audit.unshift({ at: TODAY + ' 12:00', by: ME, action: 'Entry recorded', entry: e.id, memo: e.memo, src: e.src.label, why: '' });
+    return e;
+  };
+  store.unrecord = function (id) {
+    var e = store.entry(id); if (!e || e.void) return null;
+    e.state = 'review'; e.recordedAt = null; e.recordedBy = null;
+    store.audit.unshift({ at: TODAY + ' 12:00', by: ME, action: 'Entry back to review', entry: e.id, memo: e.memo, src: e.src.label, why: '' });
+    return e;
   };
   store.log = function (action, memo, src) { store.audit.unshift({ at: TODAY + ' 12:00', by: ME, action: action, entry: '', memo: memo, src: src || '', why: '' }); };
   store.entry = function (id) { return store.entries.filter(function (e) { return e.id === id; })[0]; };
-  store.balance = function (acct) { var b = 0; store.entries.forEach(function (e) { e.lines.forEach(function (l) { if (l.acct === acct) b += l.dr - l.cr; }); }); return r3(b); };
+  store.balance = function (acct) { var b = 0; store.live().forEach(function (e) { e.lines.forEach(function (l) { if (l.acct === acct) b += l.dr - l.cr; }); }); return r3(b); };
 
+
+  // ── entries typed by hand (manual pp. 521-526) ────────────────────────────
+  // Income needs a receipt, a Deema order number or a Wamd transfer, and money
+  // always says where it is (Received into / Paid from). An expense needs a file
+  // or a note. Deema is for money coming in only.
+  store.addManual = function (o) {
+    o = o || {};
+    var amt = r3(o.amount), date = o.date || TODAY;
+    if (!(amt > 0) || !String(o.name || '').trim()) return null;
+    var lines, label;
+    if (o.kind === 'in') {
+      if (!o.how) return null;
+      if (o.how === 'receipt' && (!o.proof || !o.into)) return null;
+      if (o.how === 'deema' && !o.ref) return null;
+      var dr = o.how === 'deema' ? A.deema : (o.how === 'wamd' ? A.bank : (o.into === 'Cash' ? A.cash : A.bank));
+      lines = [{ acct: dr, dr: amt }, { acct: A.other, cr: amt }];
+      label = 'Manual income';
+    } else {
+      if (!o.into) return null;
+      if (!o.proof && !String(o.note || '').trim()) return null;
+      lines = [{ acct: A.exp, dr: amt }, { acct: o.into === 'Cash' ? A.cash : A.bank, cr: amt }];
+      label = 'One-off expense';
+    }
+    var memo = (o.kind === 'in' ? 'Income: ' : 'One-off expense: ') + String(o.name).trim() +
+      (o.how === 'deema' && o.ref ? ' · Deema ' + o.ref : '') + (o.how === 'wamd' && o.ref ? ' · Wamd ' + o.ref : '') +
+      (o.note ? ' — ' + o.note : '');
+    var id = store.post({ type: 'manual', ref: '', label: label }, date, memo, lines);
+    var e = store.entry(id);
+    e.src.ref = id;
+    e.manual = { kind: o.kind, name: String(o.name).trim(), how: o.how || null, into: o.into || null, proof: o.proof || null, ref: o.ref || null, note: o.note || null };
+    return e;
+  };
+
+  // ── recurring expenses (manual pp. 549-557) ────────────────────────────────
+  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  store.periodLabel = function (date) {
+    var d = new Date(String(date).slice(0, 10) + 'T00:00:00');
+    return isNaN(d) ? String(date) : MONTHS[d.getMonth()] + ' ' + d.getFullYear();
+  };
+  function ymd(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  store.recState = function (r) {
+    var today = new Date(TODAY + 'T00:00:00'), y = today.getFullYear(), mo = today.getMonth() + 1, day = today.getDate();
+    var dueDay = Math.max(1, Math.min(31, r.day || 1));
+    var inv = r.invoices || [];
+    function inMonth(period, yy, mm) { return String(period) === yy + '-' + ('0' + mm).slice(-2); }
+    if (r.freq === 'Yearly') {
+      var dm = r.month || mo;
+      var invoicedY = inv.some(function (i) { return String(i.period).slice(0, 4) === String(y) && Number(String(i.period).slice(5, 7)) === dm; });
+      var due = (mo === dm && day >= dueDay && !invoicedY);
+      var next = new Date(y, dm - 1, dueDay);
+      if (next < today) next = new Date(y + 1, dm - 1, dueDay);
+      return { due: due, invoiced: invoicedY, next: ymd(next), label: due ? 'Due' : (invoicedY ? '✓ Invoiced' : 'Due ' + MONTHS[dm - 1].slice(0, 3) + ' ' + ('0' + dueDay).slice(-2)) };
+    }
+    var invoicedM = inv.some(function (i) { return inMonth(i.period, y, mo); });
+    var dueM = day >= dueDay && !invoicedM;
+    var nx = new Date(y, mo - 1 + (day >= dueDay ? 1 : 0), dueDay);
+    return { due: dueM, invoiced: invoicedM, next: ymd(nx), label: dueM ? 'Due' : (invoicedM ? '✓ Invoiced' : 'Due ' + ('0' + dueDay).slice(-2) + ' ' + MONTHS[nx.getMonth()].slice(0, 3)) };
+  };
+  store.makeInvoice = function (r, o) {
+    o = o || {};
+    if (!r || r.disabled) return null;
+    var amt = r3(o.amount != null ? o.amount : r.amount);
+    if (!(amt > 0)) return null;
+    var date = o.date || TODAY, from = o.from === 'Cash' ? 'cash' : 'bank';
+    var id = store.post({ type: 'expense', ref: r.id, label: 'Expense ' + r.id }, date, r.name + ' — ' + store.periodLabel(date), [{ acct: A.exp, dr: amt }, { acct: from === 'cash' ? A.cash : A.bank, cr: amt }]);
+    var x = { id: 'X-' + (store._ex++), date: date, cat: r.cat, desc: r.name, amount: amt, from: from, fromRecurring: r.id, invoice: !!o.invoice, entry: id, period: String(date).slice(0, 7) };
+    var e = store.entry(id);
+    e.src.label = 'Expense ' + x.id; e.src.ref = x.id;
+    store.expenses.unshift(x);
+    r.invoices = r.invoices || [];
+    r.invoices.push({ date: date, period: String(date).slice(0, 7), amount: amt, entry: id, invoice: !!o.invoice });
+    r.lastRecorded = String(date).slice(0, 7);
+    return x;
+  };
 
   // ── chart of accounts + default accounts per operation ──────────────────
   var CHART = [
@@ -552,9 +643,9 @@
 
   // expenses and recurring, employees
   store.recurring = [
-    { id: 'R-1', cat: 'Software subscription', name: 'Tool A subscription', amount: 61.79, day: 3, freq: 'Monthly', lastRecorded: '2026-11' },
-    { id: 'R-2', cat: 'Software subscription', name: 'Tool B subscription', amount: 6.8, day: 17, freq: 'Monthly', lastRecorded: '2026-10' },
-    { id: 'R-3', cat: 'Software subscription', name: 'Domain renewal', amount: 12.0, day: 28, freq: 'Monthly', lastRecorded: '2026-10' }];
+    { id: 'R-1', cat: 'Software subscription', name: 'Tool A subscription', amount: 61.79, day: 3, freq: 'Monthly', lastRecorded: '2026-11', invoices: [{ date: '2026-11-03', period: '2026-11', amount: 61.79, entry: '', invoice: true }] },
+    { id: 'R-2', cat: 'Software subscription', name: 'Tool B subscription', amount: 6.8, day: 17, freq: 'Monthly', lastRecorded: '2026-10', invoices: [] },
+    { id: 'R-3', cat: 'Software subscription', name: 'Domain renewal', amount: 12.0, day: 28, freq: 'Yearly', month: 12, lastRecorded: '2026-10', invoices: [] }];
   store.expenses.push({ id: 'X-' + store._ex++, date: '2026-11-03', cat: 'Software subscription', desc: 'Tool A subscription', amount: 61.79, from: 'bank', fromRecurring: 'R-1', invoice: true,
     entry: store.post({ type: 'expense', ref: 'R-1', label: 'Expense X-1' }, '2026-11-03', 'Expense: Tool A subscription', [{ acct: A.exp, dr: 61.79 }, { acct: A.bank, cr: 61.79 }]) });
   store.employees = []; // today's live panel has no employees: the replica shows the same empty state
