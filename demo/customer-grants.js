@@ -260,7 +260,7 @@
                         : (mode === 'topup' ? 'Top-up — ' : 'Bundle — ') + label + ' (' + cust + ')';
                     if (how === 'deema') memo += ' · Deema ' + q('deema').value.trim();
                     if (how === 'wamd' && q('wamd').value.trim()) memo += ' · Wamd ' + q('wamd').value.trim();
-                    var eid = S2.post({ type: 'link', ref: g.id, label: 'Grant ' + g.id }, new Date().toISOString().slice(0, 10), memo, [{ acct: acct, dr: price }, { acct: A.stud, cr: price }]);
+                    var eid = S2.postOp('topup', { type: 'link', ref: g.id, label: 'Grant ' + g.id }, new Date().toISOString().slice(0, 10), memo, [{ acct: acct, dr: price }, { acct: A.stud, cr: price }]);
                     g.entry = eid;
                 }
             }
