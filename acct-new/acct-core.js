@@ -86,13 +86,28 @@
   };
   store.fee = function (gw, method, gross) { var r = store.feeFor(gw, method); return r3(gross * r.pct / 100 + r.fixed); };
   store.classPrice = function (g, hours) { var p = store.pricing.groups[g - 1]; return r3(p.first + Math.max(0, hours - 1) * p.add); };
-  // What this teacher is paid for one hour of a class.
-  store.teacherRate = function (tid) {
+  // What this teacher is paid for one hour of a class, and where that number comes
+  // from: his own rate — the single hourly rate, or the bundle's rate when the class
+  // is on a bundle and he is paid by bundle. The teacher's bill in Lectures and his
+  // dues in Payable are computed from exactly this.
+  store.teacherBasis = function (tid, hours, bundleName) {
     var t = store.teachers.filter(function (x) { return x.id === tid; })[0];
-    return t ? t.hourly : null;
+    if (!t) return { rate: null, text: 'no teacher' };
+    var rate = t.hourly, text;
+    if (t.mode === 'bundle' && bundleName && t.bundle && t.bundle[bundleName] != null) {
+      rate = t.bundle[bundleName];
+      text = String(bundleName).replace('Package ', '') + ' ' + Number(rate).toFixed(3) + ' × ' + hours + ' h';
+    } else if (rate == null) {
+      text = 'no rate set';
+    } else {
+      text = Number(rate).toFixed(3) + '/h × ' + hours + ' h';
+    }
+    return { rate: rate, text: text };
   };
-  store.teacherAmount = function (tid, g, hours) {
-    var rate = store.teacherRate(tid); return rate == null ? null : r3(rate * hours);
+  store.teacherRate = function (tid) { return store.teacherBasis(tid, 1).rate; };
+  store.teacherAmount = function (tid, g, hours, bundleName) {
+    var b = store.teacherBasis(tid, hours, bundleName);
+    return b.rate == null ? null : r3(b.rate * hours);
   };
 
   store.post = function (src, date, memo, lines) {
@@ -152,9 +167,12 @@
   lec(3006, { student: 'Student F', teacher: 'Teacher One', tid: 't1', date: '2026-11-28', time: '21:00', g: 1, hours: 1, status: 'Cancelled', pay: '-', disc: 0 });
   lec(3007, { student: 'Student G', teacher: 'Teacher Two', tid: 't2', date: '2026-07-09', time: '18:00', g: 1, hours: 2, status: 'Completed', pay: 'No money', disc: 0, imported: true });
   var done = lec(3000, { student: 'Student H', teacher: 'Teacher Two', tid: 't2', date: '2026-11-22', time: '19:00', g: 1, hours: 1, status: 'Completed', pay: 'Paid 17.000', disc: 0 });
+  lec(3008, { student: 'Student A', teacher: 'Teacher Four', tid: 't4', date: '2026-12-02', time: '17:30', g: 1, hours: 2, bundle: 'Package Focus', status: 'Scheduled', pay: 'Unpaid', disc: 0 });
   store.lectures.forEach(function (l) {
     l.price = store.classPrice(l.g, l.hours);
-    l.tamt = store.teacherAmount(l.tid, l.g, l.hours);
+    var b = store.teacherBasis(l.tid, l.hours, l.bundle);
+    l.tamt = b.rate == null ? null : r3(b.rate * l.hours);
+    l.basis = b.text;
   });
   store.lectures[1].price = store.classPrice(2, 1.5);
   // 3000 is already recorded (shows the Done + locked state)
