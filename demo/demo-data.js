@@ -610,7 +610,11 @@
         '.jm-bal-total{color:var(--text-secondary,#9BA3C2)}',
         '.jm-bal-bar{height:5px;border-radius:4px;background:rgba(155,163,194,.15);overflow:hidden;margin:2px 0 8px}',
         '.jm-bal-bar i{display:block;height:100%;background:#7B80D4}',
-        '.jm-bal-moves{margin-top:12px}',
+        '.jm-bal-moves{margin-top:12px;overflow-x:auto}',
+        '.jm-compact .jm-bal-moves th:nth-child(6),.jm-compact .jm-bal-moves td:nth-child(6){display:none}',
+        '.jm-compact .jm-bal-moves table{font-size:.74rem;table-layout:auto}',
+        '.jm-compact .jm-bal-moves td:nth-child(2),.jm-compact .jm-bal-moves th:nth-child(2){white-space:normal;min-width:120px}',
+        '.jm-compact .jm-bal-moves td,.jm-compact .jm-bal-moves th{padding:5px 4px}',
         '.jm-bal-moves table{width:100%;border-collapse:collapse;font-size:.8rem}',
         '.jm-bal-moves th{text-align:left;font-weight:500;color:var(--text-muted,#636D8C);font-size:.66rem;text-transform:uppercase;letter-spacing:.04em;padding:6px 6px;border-bottom:1px solid rgba(155,163,194,.12);white-space:nowrap}',
         '.jm-bal-moves td{padding:6px;border-bottom:1px solid rgba(155,163,194,.07);font-variant-numeric:tabular-nums;white-space:nowrap}',
@@ -641,7 +645,10 @@
         if (existing && existing.getAttribute('data-balance-for') === String(id)) return;
         if (existing) existing.remove();
         var el = card(id, '');
-        if (el) body.insertBefore(el, body.firstChild);
+        if (el) {
+            if (body.clientWidth < 760) el.classList.add('jm-compact');
+            body.insertBefore(el, body.firstChild);
+        }
     }
 
     function start() {
