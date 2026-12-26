@@ -25,8 +25,77 @@
       Object.keys(draft).forEach(function (k) { S.def[k] = draft[k].slice(); }); draft = null; S.log('Default accounts changed', 'Applies to new entries only', 'Entries'); J.toast('Saved. New entries use these accounts.'); S.emit(); } }),
       h('button', { class: 'an-btn', text: 'Discard changes', onclick: function () { draft = null; S.emit(); } })]));
   }
+  function voidModal(e) {
+    var why = h('input', { class: 'an-input wide', id: 'vdWhy', placeholder: 'Why is this entry voided?' });
+    var b = h('div', {}, [h('p', { class: 'an-note', text: 'Voiding keeps the row, struck through, with your reason \u2014 nothing is deleted. The figures stop counting it.' }), h('div', { class: 'an-field' }, [h('label', { text: 'Reason' }), why])]);
+    J.modal('Void entry ' + e.id, b, [{ label: 'Back' }, { label: 'Void entry', cls: 'primary', fn: function () {
+      if (!why.value.trim()) { J.toast('Type the reason'); return false; }
+      S.remove(e.id, why.value.trim()); J.toast('Entry ' + e.id + ' voided'); S.emit();
+    } }]);
+  }
+
+  // + Add entry (manual pp. 521-526, 543-544): income needs a receipt, a Deema
+  // order number or a Wamd transfer, and money says where it is; a one-off expense
+  // needs a file or a note. Deema is for money coming in only.
+  function addEntryModal() {
+    var kind = 'in';
+    var name = h('input', { class: 'an-input wide', id: 'aeName', placeholder: 'What was the money for?' });
+    var amt = h('input', { class: 'an-input num', id: 'aeAmt', type: 'number', step: '0.001', min: '0' });
+    var how = h('select', { class: 'an-select', id: 'aeHow' }, [h('option', { value: 'receipt', text: 'Receipt / proof' }), h('option', { value: 'deema', text: 'Deema (order number)' }), h('option', { value: 'wamd', text: 'Wamd (bank transfer)' })]);
+    var proof = h('input', { class: 'an-input', id: 'aeProof', placeholder: 'receipt.pdf' });
+    var ref = h('input', { class: 'an-input', id: 'aeRef', placeholder: 'Order number' });
+    var into = h('select', { class: 'an-select', id: 'aeInto' }, [h('option', { value: '', text: 'Choose\u2026' }), h('option', { value: 'Cash', text: 'Cash' }), h('option', { value: 'Bank', text: 'Bank' })]);
+    var note = h('input', { class: 'an-input wide', id: 'aeNote', placeholder: 'Note (optional)' });
+    var date = h('input', { class: 'an-input', id: 'aeDate', type: 'date', value: S.TODAY });
+    var err = h('div', { class: 'an-err' });
+    var howRow = h('div', { class: 'an-field' }, [h('label', { text: 'How did this money arrive?' }), how]);
+    var proofRow = h('div', { class: 'an-field' }, [h('label', { text: 'Receipt / proof (file name)' }), proof]);
+    var refRow = h('div', { class: 'an-field', id: 'aeRefRow', style: 'display:none' }, [h('label', { id: 'aeRefLabel', text: 'Deema order number' }), ref]);
+    var intoRow = h('div', { class: 'an-field' }, [h('label', { id: 'aeIntoLabel', text: 'Received into' }), into]);
+    var kindRow = h('div', { class: 'an-btnrow' });
+    ['in', 'out'].forEach(function (k) {
+      var b = h('button', { class: 'an-chip' + (k === 'in' ? ' active' : ''), 'data-kind': k, text: k === 'in' ? 'Money in (income)' : 'Money out (one-off expense)' });
+      b.addEventListener('click', function () {
+        kind = k;
+        [].forEach.call(kindRow.children, function (x) { x.classList.remove('active'); });
+        b.classList.add('active');
+        howRow.style.display = k === 'in' ? '' : 'none';
+        intoRow.querySelector('label').textContent = k === 'in' ? 'Received into' : 'Paid from';
+        proofRow.querySelector('label').textContent = k === 'in' ? 'Receipt / proof (file name)' : 'Invoice file (optional)';
+        sync();
+      });
+      kindRow.appendChild(b);
+    });
+    function sync() {
+      var hw = how.value;
+      proofRow.style.display = kind === 'in' ? (hw === 'receipt' ? '' : 'none') : '';
+      refRow.style.display = kind === 'in' && hw !== 'receipt' ? '' : 'none';
+      document.getElementById('aeRefLabel').textContent = hw === 'wamd' ? 'Wamd reference (optional)' : 'Deema order number';
+      intoRow.style.display = kind === 'in' && hw !== 'receipt' ? 'none' : '';
+    }
+    how.addEventListener('change', sync);
+    sync();
+    var body = h('div', {}, [kindRow, h('div', { class: 'an-field' }, [h('label', { text: 'Name' }), name]),
+      h('div', { class: 'an-row2' }, [h('div', { class: 'an-field' }, [h('label', { text: 'Amount (KWD)' }), amt]), h('div', { class: 'an-field' }, [h('label', { text: 'Date' }), date])]),
+      howRow, proofRow, refRow, intoRow, h('div', { class: 'an-field' }, [h('label', { text: 'Note' }), note]), err]);
+    J.modal('Add entry', body, [{ label: 'Cancel' }, { label: 'Add entry', cls: 'primary', fn: function () {
+      var a = r3(parseFloat(amt.value));
+      if (!name.value.trim()) { err.textContent = 'Type what the money was for.'; return false; }
+      if (!(a > 0)) { err.textContent = 'Type the amount.'; return false; }
+      if (kind === 'in' && how.value === 'receipt' && !proof.value.trim()) { err.textContent = 'Attach the receipt/proof file, or record it as a Deema payment with its order number or as a Wamd transfer.'; return false; }
+      if (kind === 'in' && how.value === 'deema' && !ref.value.trim()) { err.textContent = 'Type the Deema order number.'; return false; }
+      if ((kind === 'in' && how.value === 'receipt') || kind === 'out') { if (!into.value) { err.textContent = 'Choose where the money went: Cash or Bank.'; return false; } }
+      if (kind === 'out' && !proof.value.trim() && !note.value.trim()) { err.textContent = 'A one-off expense needs a file or a note.'; return false; }
+      var e = S.addManual({ kind: kind, name: name.value, amount: a, how: kind === 'in' ? how.value : null, into: kind === 'in' && how.value !== 'receipt' ? 'Bank' : into.value, proof: proof.value.trim(), ref: ref.value.trim(), note: note.value.trim(), date: date.value || S.TODAY });
+      if (!e) { err.textContent = 'This entry cannot be saved as it is.'; return false; }
+      J.toast('Entry ' + e.id + ' added \u2014 To review'); S.emit();
+    } }]);
+  }
+
   function render(el) {
-    el.appendChild(h('div', { class: 'an-head' }, [h('h2', { text: 'Entries' }), h('span', { class: 'an-note', style: 'margin:0', text: inner === 'journal' ? 'Read-only. To change an entry, open its source and edit or undo it there.' : '' })]));
+    el.appendChild(h('div', { class: 'an-head' }, [h('h2', { text: 'Entries' }),
+      h('div', { class: 'an-actions' }, inner === 'journal' ? [h('button', { class: 'an-btn primary', id: 'btnAddEntry', text: '+ Add entry', onclick: function () { addEntryModal(); } })] : []),
+      h('span', { class: 'an-note', style: 'margin:0', text: inner === 'journal' ? 'Every row starts To review; Record says you have checked it against the bank or the receipt. An entry is never deleted \u2014 a wrong one is voided with a reason and stays, marked.' : '' })]));
     var tabs = h('div', { class: 'an-inner' });
     [['journal', 'Journal'], ['defaults', 'Default accounts']].forEach(function (t) { tabs.appendChild(h('button', { class: 'an-chip' + (inner === t[0] ? ' active' : ''), 'data-inner': t[0], text: t[1], onclick: function () { inner = t[0]; draft = null; S.emit(); } })); });
     el.appendChild(tabs);
@@ -43,9 +112,18 @@
     }).forEach(function (e) {
       var lines = h('div', {}, e.lines.map(function (l) { return h('div', { class: 'an-mono' + (l.cr ? ' an-hl' : ''), text: (l.dr ? 'Dr  ' + l.acct + '  ' + money(l.dr) : 'Cr  ' + l.acct + '  ' + money(l.cr)) }); }));
       var go = h('a', { href: '#', style: 'color:var(--accent-light);text-decoration:underline', 'data-src': e.src.type, text: e.src.label + ' ↗', onclick: function (ev) { ev.preventDefault(); J.go(TAB[e.src.type] || 'paylinks', e.src.ref); } });
-      tb.appendChild(h('tr', { 'data-entry': e.id }, [h('td', { class: 'an-nowrap', text: e.id }), h('td', { class: 'an-nowrap', text: e.date }), h('td', { text: e.memo }), h('td', {}, [lines]), h('td', {}, [go])]));
+      var acts = h('div', { class: 'an-btnrow' }, [
+        e.void ? null : h('button', { class: 'an-btn small', 'data-act': e.state === 'recorded' ? 'unrecord' : 'record', text: e.state === 'recorded' ? 'Un-record' : 'Record', onclick: function () {
+          if (e.state === 'recorded') S.unrecord(e.id); else S.record(e.id);
+          J.toast(e.state === 'recorded' ? 'Entry ' + e.id + ' back to review' : 'Entry ' + e.id + ' recorded'); S.emit();
+        } }),
+        e.void ? null : h('button', { class: 'an-btn small danger', 'data-act': 'void', text: 'Void', onclick: function () { voidModal(e); } })
+      ]);
+      var stateBadge = e.void ? h('span', { class: 'an-badge bad', title: 'Voided: ' + e.void.why, text: 'Voided' })
+        : h('span', { class: 'an-badge ' + (e.state === 'recorded' ? 'ok' : 'warn'), text: e.state === 'recorded' ? 'Recorded' : 'To review' });
+      tb.appendChild(h('tr', { 'data-entry': e.id, class: e.void ? 'an-dim' : '' }, [h('td', { class: 'an-nowrap', text: e.id }), h('td', { class: 'an-nowrap', text: e.date }), h('td', {}, [h('div', { text: e.memo }), e.void ? h('div', { class: 'an-hint', text: 'Voided: ' + e.void.why }) : null]), h('td', {}, [lines]), h('td', {}, [go]), h('td', {}, [stateBadge]), h('td', {}, [acts])]));
     });
-    el.appendChild(h('div', { class: 'an-tablewrap' }, [h('table', { class: 'an-table', id: 'anEntries' }, [h('thead', {}, [h('tr', {}, ['Entry', 'Date', 'Memo', 'Lines', 'Source (open to edit)'].map(function (t) { return h('th', { text: t }); }))]), tb])]));
+    el.appendChild(h('div', { class: 'an-tablewrap' }, [h('table', { class: 'an-table', id: 'anEntries' }, [h('thead', {}, [h('tr', {}, ['Entry', 'Date', 'Memo', 'Lines', 'Source', 'Status', ''].map(function (t) { return h('th', { text: t }); }))]), tb])]));
   }
   J.register('entries', { label: 'Entries', tag: 'Default accounts', render: render });
 })();
