@@ -73,6 +73,8 @@
         });
         // 3. a duplicate payment, and anything else the store recorded by itself
         (st.refunds || []).forEach(function (r) {
+            // a class refund is shown from the class itself, so it is not listed twice
+            if (r.source === 'class') return;
             out.push({
                 key: r.key, kind: r.source || 'duplicate',
                 customer: r.customer, lec: r.lec || null,
@@ -96,7 +98,8 @@
             var l = st.lectures.filter(function (x) { return x.n === row.lec; })[0];
             if (l) { l.cancelEntry = id; l.refundRow = null; }
         }
-        var r = st.refundRow(row.key);
+        var r = st.refundRow(row.key) ||
+            (st.refunds || []).filter(function (x) { return x.source === 'class' && x.lec === row.lec; })[0];
         if (r) { r.entry = id; r.date = st.TODAY; }
         if (st.emit) st.emit();
         toast('Entry ' + id + ' written — Dr ' + st.def.refund[0].split(' ')[0] + ' / Cr ' + st.def.refund[1].split(' ')[0] + ' ' + money(row.amount));
