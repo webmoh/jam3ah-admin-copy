@@ -172,6 +172,32 @@
         store.audit.unshift({ at: TODAY + ' 12:00', by: ME, action: 'Payout entry voided — links back to paid, money not received', entry: e.id, memo: back.join(', '), src: e.src.label, why: why || '' });
       }
     }
+    // Owner (2026-12-26): voiding a refund entry puts the refund back where it was,
+    // the same way a voided payout does. A link's refunded figure returns to what it
+    // was and its Refund button works again; a class goes back to "awaiting record"
+    // so the refund can be recorded again; the student's credit counts again because
+    // the entry no longer counts.
+    if (e.src && e.src.type === 'refund') {
+      var undone = [];
+      store.links.forEach(function (p) {
+        (p.refunds || []).slice().forEach(function (r) {
+          if (r.e1 !== id && r.e2 !== id) return;
+          p.refunded = r3(Math.max(0, (p.refunded || 0) - r.a));
+          if (!p.payout) p.refUncl = r3(Math.max(0, (p.refUncl || 0) - r.a));
+          p.refunds.splice(p.refunds.indexOf(r), 1);
+          undone.push(p.id + ' ' + money(r.a));
+        });
+      });
+      store.lectures.forEach(function (l) {
+        if (l.cancelEntry === id) { l.cancelEntry = null; undone.push('class #' + l.n + ' awaiting record'); }
+      });
+      (store.refunds || []).forEach(function (r) {
+        if (r.entry === id) { r.entry = null; r.date = TODAY; }
+      });
+      if (undone.length) {
+        store.audit.unshift({ at: TODAY + ' 12:00', by: ME, action: 'Refund entry voided — the refund goes back', entry: id, memo: undone.join(', '), src: e.src.label, why: why || '' });
+      }
+    }
     return e;
   };
   store.live = function () { return store.entries.filter(function (e) { return !e.void; }); };
