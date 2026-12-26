@@ -796,6 +796,10 @@
       store.on(render); render();
     }
   };
+  // Owner (2026-12-26): no labels beside the tab names. The tags that said
+  // "NEW" / "AS IS" / "from the journal" are gone for good.
+  var CSS_NO_TAGS = '.an-tag{display:none !important}';
+  var _noTags = document.createElement('style'); _noTags.textContent = CSS_NO_TAGS; document.head.appendChild(_noTags);
   var ORDER = ['paylinks', 'lectures', 'entries', 'expenses', 'employees', 'payable', 'pricing', 'ledger', 'settings', 'reports'];
   function render() {
     if (!root) return;
@@ -804,7 +808,7 @@
     ORDER.forEach(function (k) {
       var t = tabs.filter(function (x) { return x.key === k; })[0]; if (!t) return;
       bar.appendChild(h('button', { class: 'an-subtab' + (k === current ? ' active' : ''), 'data-tab': k, onclick: function () { api.go(k); } },
-        [t.def.label].concat(t.def.tag ? [h('span', { class: 'an-tag', text: t.def.tag })] : [])));
+        [t.def.label]));
     });
     // Owner (2026-12-26): each screen shows only its own action at the top.
     var HEAD = { paylinks: ['+ Payment link', '#btnNewLink'], entries: ['+ Add entry', '#btnAddEntry'], expenses: ['+ Add expense', '#btnAddExp'], employees: ['+ Add employee', ''] };
