@@ -282,7 +282,7 @@
  function ready() {
  return state.students.length > 0 && state.students.every(function (s) {
  if (!s.kind) return false;
- if (s.kind === 'deema' || s.kind === 'wamd') return !!s.ref;
+ if (s.kind === 'deema') return !!s.ref;
  if (MANUAL.indexOf(s.kind) > -1) return true;
  return !!s.bundle;
  });
@@ -296,7 +296,7 @@
  state.students.forEach(function (s) {
  if (!s.kind || (MANUAL.indexOf(s.kind) === -1 && !s.bundle)) { noSrc.push(s.name); return; }
  if (s.kind === 'deema' && !s.ref) noRef.push(s.name + ' needs the Deema order number');
- if (s.kind === 'wamd' && !s.ref) noRef.push(s.name + ' needs the Wamd reference');
+
  });
  if (noSrc.length) { msg.className = 'jm-ps-msg bad'; msg.textContent = 'Pick how ' + noSrc.join(' and ') + ' pays.'; return; }
  if (noRef.length) { msg.className = 'jm-ps-msg bad'; msg.textContent = noRef.join(', ') + '.'; return; }
