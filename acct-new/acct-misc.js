@@ -864,9 +864,53 @@
   J.register('reports', { label: 'Reports', tag: 'from the journal', render: function (el) { renderReports(el); } });
 
   // ── Employees (replica of today) ──────────────────────────────────────────
-  J.register('employees', { label: 'Employees', tag: 'AS IS', render: function (el) {
-    el.appendChild(h('div', { class: 'an-filters' }, [h('input', { class: 'an-input', type: 'date', 'aria-label': 'Month' }), sel(['Active', 'All'], 'Active', 'empStatus')]));
-    el.appendChild(h('div', { class: 'an-keep', style: 'text-align:center;padding:48px' }, [h('div', { style: 'font-weight:700;color:var(--text-primary)', text: 'No employees' }), h('div', { text: 'Use “+ Add employee” to record someone on a monthly salary.' })]));
-    el.appendChild(note('Replica of today. Not captured: the Add employee form and what a salary row looks like (today’s list is empty). The developer keeps the real code.'));
+  J.register('employees', { label: 'Employees', tag: 'from the journal', render: function (el) {
+    // Owner (2026-12-26): an employee earns a commission on what he brings in. The
+    // rate is his own; the commission is earned when the money is collected, taken
+    // back when it is refunded, and paid to him like a teacher's dues.
+    var st = window.JamAcctNew.store;
+    el.appendChild(h('p', { class: 'an-note', text: 'Each employee carries his own commission percentage. It is earned on every payment he recorded — a link, a bundle or a top-up — at the moment the money is collected, never at booking, and it is taken back when that money is refunded. It is paid with Transfer and stays in the entries: Dr ' + st.def.commission[0] + ' / Cr ' + st.def.commission[1] + '.' }));
+    var tb = h('tbody');
+    function paint() {
+      tb.innerHTML = '';
+      st.employees.forEach(function (emp) {
+        var t = st.commissionTotals(emp.name);
+        var rate = h('input', { class: 'an-input num', type: 'number', step: '0.1', min: '0', value: emp.rate, style: 'max-width:90px' });
+        rate.addEventListener('change', function () {
+          emp.rate = parseFloat(rate.value) || 0;
+          try { localStorage.setItem('jmEmpRates', JSON.stringify(st.employees.map(function (e) { return { name: e.name, rate: e.rate }; }))); } catch (e) {}
+          J.toast(emp.name + ' — ' + emp.rate + '%'); paint();
+        });
+        var acts = h('div', { class: 'an-btnrow', style: 'gap:6px' });
+        if (t.due > 0) acts.appendChild(h('button', { class: 'an-btn small primary', 'data-act': 'comm-pay', 'data-who': emp.name, text: 'Transfer', onclick: function () {
+          var id = st.payCommission(emp.name);
+          if (id) { J.toast('Commission paid — ' + emp.name + ' — ' + money(t.due) + ' (entry ' + id + ')'); st.emit(); paint(); }
+        } }));
+        tb.appendChild(h('tr', { 'data-emp': emp.name }, [
+          h('td', {}, [h('div', { text: emp.name }), h('div', { class: 'an-hint', text: emp.active === false ? 'inactive' : 'active' })]),
+          h('td', {}, [rate]),
+          h('td', { class: 'an-num', text: money(t.sales) }),
+          h('td', { class: 'an-num', text: money(t.earned) }),
+          h('td', { class: 'an-num', text: money(t.paid) }),
+          h('td', { class: 'an-num', text: money(t.due) }),
+          h('td', {}, [acts])
+        ]));
+      });
+    }
+    paint();
+    el.appendChild(h('div', { class: 'an-tablewrap' }, [h('table', { class: 'an-table', id: 'anEmployees' }, [
+      h('thead', {}, [h('tr', {}, ['Employee', 'Commission %', 'Collected for him', 'Commission earned', 'Paid to him', 'Due', 'Action'].map(function (t, i) {
+        return h('th', { class: i > 0 && i < 6 ? 'an-num' : '', text: t });
+      })]), tb])]));
+    var log = h('tbody');
+    st.commissions.slice().reverse().forEach(function (c) {
+      log.appendChild(h('tr', {}, [h('td', { class: 'an-nowrap', text: c.date }), h('td', { text: c.employee }), h('td', { text: c.entry || '' }),
+        h('td', { class: 'an-num', text: money(c.base) }), h('td', { class: 'an-num', text: money(c.amount) })]));
+    });
+    el.appendChild(h('h3', { style: 'margin:18px 0 6px', text: 'Commission movements' }));
+    el.appendChild(h('div', { class: 'an-tablewrap' }, [h('table', { class: 'an-table', id: 'anCommLog' }, [
+      h('thead', {}, [h('tr', {}, [h('th', { text: 'Date' }), h('th', { text: 'Employee' }), h('th', { text: 'Entry' }), h('th', { class: 'an-num', text: 'On amount' }), h('th', { class: 'an-num', text: 'Commission' })])]), log])]));
+    el.appendChild(note('A refund takes its commission back with it (the reversal sits in the same list). A commission paid out is a transfer like a teacher’s: Dr ' + st.def.comm_transfer[0] + ' / Cr ' + st.def.comm_transfer[1] + '.'));
   } });
 })();
+
