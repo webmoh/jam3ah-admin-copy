@@ -44,7 +44,8 @@
 
   function open() {
     loadCust(function () {
-      var state = { student: CUST[0], tid: S.teachers[0].id, date: S.TODAY, time: '18:00', g: 1, hours: 1, price: null, source: null, bundle: null };
+      var state = { student: CUST[0], tid: S.teachers[0].id, date: S.TODAY, time: '18:00', g: 1, hours: 1, price: null, source: null, bundle: null,
+        students: [{ name: CUST[0], price: null, disc: 0, discType: '%' }] };
       var err = h('div', { class: 'an-err' });
       var body = h('div');
 
@@ -60,14 +61,46 @@
       var grp = h('select', { class: 'an-select', id: 'ncGroup' }, [1, 2, 3, 4, 5].map(function (n) { return h('option', { value: n, text: n + (n === 1 ? ' student' : ' students') }); }));
       var hrs = h('input', { class: 'an-input num', type: 'number', step: '0.5', min: '0.5', value: '1', id: 'ncHours' });
       var price = h('input', { class: 'an-input num', type: 'number', step: '0.001', min: '0', id: 'ncPrice' });
-      function syncPrice() { state.price = S.classPrice(state.g, state.hours); price.value = state.price; drawSources(); }
+      function syncPrice() { state.price = S.classPrice(state.g, state.hours); price.value = state.price; state.students.forEach(function (s) { s.price = state.price; }); if (typeof drawStudents === 'function') drawStudents(); drawSources(); }
       grp.addEventListener('change', function () { state.g = parseInt(grp.value, 10); syncPrice(); });
       hrs.addEventListener('input', function () { state.hours = parseFloat(hrs.value) || 1; syncPrice(); });
-      price.addEventListener('input', function () { state.price = parseFloat(price.value) || 0; });
+      price.addEventListener('input', function () { state.price = parseFloat(price.value) || 0; state.students.forEach(function (s) { s.price = state.price; }); if (typeof drawStudents === 'function') drawStudents(); });
 
-      body.appendChild(h('div', { class: 'an-grid2' }, [field('Student', stu), field('Teacher', tea)]));
+      // Every student on the class is charged on his own: his own price and his own
+      // discount (owner, 2026-12-26). The class price is what each of them starts from.
+      var stuList = h('div', { id: 'ncStuList' });
+      function drawStudents() {
+        stuList.innerHTML = '';
+        state.students.forEach(function (s, i) {
+          var nm = h('select', { class: 'an-select', 'data-stu': i }, CUST.map(function (n) { var o = h('option', { value: n, text: n }); if (n === s.name) o.selected = true; return o; }));
+          nm.addEventListener('change', function () { s.name = nm.value; if (i === 0) { state.student = s.name; state.source = null; state.bundle = null; drawSources(); } });
+          var pr = h('input', { class: 'an-input num', type: 'number', step: '0.001', min: '0', value: s.price == null ? (state.price || '') : s.price, 'data-price': i });
+          pr.addEventListener('input', function () { s.price = parseFloat(pr.value) || 0; paintNet(); });
+          var dt = h('select', { class: 'an-select', 'data-dtype': i }, ['%', 'KWD'].map(function (x) { var o = h('option', { value: x, text: x }); if (x === (s.discType || '%')) o.selected = true; return o; }));
+          dt.addEventListener('change', function () { s.discType = dt.value; paintNet(); });
+          var dv = h('input', { class: 'an-input num', type: 'number', step: '0.001', min: '0', value: s.disc || '', 'data-disc': i });
+          dv.addEventListener('input', function () { s.disc = parseFloat(dv.value) || 0; paintNet(); });
+          var net = h('span', { class: 'an-hint', 'data-net': i });
+          var row = h('div', { class: 'an-grid4', style: 'align-items:end;margin-bottom:6px' }, [field('Student ' + (i + 1), nm), field('Price (KWD)', pr), field('Discount', h('div', { class: 'an-btnrow' }, [dt, dv])), h('div', {}, [h('div', { class: 'an-hint', text: 'Pays' }), net])]);
+          if (state.students.length > 1) row.appendChild(h('button', { class: 'an-btn small', text: 'Remove', onclick: function () { state.students.splice(i, 1); drawStudents(); } }));
+          stuList.appendChild(row);
+        });
+        stuList.appendChild(h('button', { class: 'an-btn small', id: 'ncAddStudent', text: '+ Add another student', onclick: function () {
+          state.students.push({ name: CUST[0], price: state.price, disc: 0, discType: '%' }); drawStudents();
+        } }));
+        paintNet();
+      }
+      function paintNet() {
+        state.students.forEach(function (s, i) {
+          var p = s.price == null ? (state.price || 0) : s.price;
+          var off = s.discType === 'KWD' ? Math.min(s.disc || 0, p) : r3(p * (s.disc || 0) / 100);
+          var el = stuList.querySelector('[data-net="' + i + '"]');
+          if (el) el.textContent = money(r3(p - off)) + ' KWD' + (off ? ' (discount ' + money(r3(off)) + ')' : '');
+        });
+      }
+      body.appendChild(h('div', { class: 'an-grid2' }, [field('Students', h('div', {}, [stuList])), field('Teacher', tea)]));
       body.appendChild(h('div', { class: 'an-grid2' }, [field('Date', date), field('Time', time)]));
-      body.appendChild(h('div', { class: 'an-grid3' }, [field('Group', grp), field('Hours', hrs), field('Class price (KWD)', price)]));
+      body.appendChild(h('div', { class: 'an-grid3' }, [field('Group (informational — the price is the same)', grp), field('Hours', hrs), field('Class price per student (KWD)', price)]));
 
       // ── payment source (required) ──
       var srcHost = h('div', { class: 'an-srcbox', id: 'ncSources' });
@@ -77,6 +110,7 @@
         srcHost
       ]));
 
+      drawStudents();
       var saveBtn;
       function chosen() { return !!state.source && (state.source === 'link' || !!state.bundle); }
 
@@ -170,7 +204,7 @@
       var back = h('div', { class: 'an-modalback' });
       saveBtn = h('button', { class: 'an-btn primary', id: 'ncSave', text: 'Save class', disabled: true, onclick: function () {
         if (!chosen()) { err.textContent = 'Payment source is required.'; return; }
-        var l = S.newClass({ student: state.student, tid: state.tid, date: state.date, time: state.time, g: state.g, hours: state.hours, price: state.price, source: state.source, bundle: state.bundle });
+        var l = S.newClass({ student: state.student, students: state.students, tid: state.tid, date: state.date, time: state.time, g: state.g, hours: state.hours, price: state.price, source: state.source, bundle: state.bundle });
         back.remove();
         J.toast('Class #' + l.n + ' saved — ' + (state.source === 'balance' ? 'paid from ' + state.bundle : 'payment link ' + l.link));
         S.emit();
