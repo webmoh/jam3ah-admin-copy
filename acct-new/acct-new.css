@@ -90,3 +90,7 @@
 #anLectures td { vertical-align: middle; }
 #anLectures .an-lock { display: block; margin-top: 4px; }
 
+
+/* Owner decision: Subscriptions is no longer a section of its own in the sidebar.
+   Its bundle catalogue is a tab inside Accounting → Pricing (acct-pricing.js). */
+#navSubscriptions { display: none !important; }
