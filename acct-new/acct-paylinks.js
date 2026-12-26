@@ -179,13 +179,6 @@
       else perH.textContent = purpose.value === 'Extra time' ? 'The amount is typed here; the class price per extra hour is on Pricing.' : 'Type the amount.';
     }
     purpose.addEventListener('change', sync); bundle.addEventListener('change', sync); sync();
-    var updateExpiryBtn = h('button', { class: 'an-btn small', text: 'Update expiry', onclick: function () {
-      var v = parseInt(expirySel.value, 10);
-      if (!v) { p.expiryNever = true; p.expires = null; }
-      else { var d = new Date(S.TODAY + 'T12:00:00'); d.setDate(d.getDate() + v); p.expires = d.toISOString().slice(0, 10); p.expiryNever = false; }
-      expiryHint.textContent = 'Counted from now — currently expires ' + expiresOf() + '.';
-      J.toast('Expiry updated'); S.emit();
-    } });
     var body = h('div', {}, [h('p', { class: 'an-note', text: 'Prices come from Pricing, nowhere else. A bundle link grants its hours when it is paid; the class then takes them when it is done.' }),
       h('div', { class: 'an-field' }, [h('label', { text: 'What is it for?' }), purpose]), bundleRow, perH,
       h('div', { class: 'an-field' }, [h('label', { text: 'Student' }), cust]),
@@ -284,6 +277,14 @@
     var note = h('textarea', { class: 'an-input', style: 'width:100%;min-height:56px', text: p.note || '' });
     var expirySel = h('select', { class: 'an-select' }, [['7', 'In 7 days'], ['30', 'In 30 days'], ['90', 'In 90 days'], ['0', 'Never']].map(function (o) { return h('option', { text: o[1], value: o[0] }); }));
     var expiryHint = h('p', { class: 'an-hint', text: 'Counted from now — currently expires ' + expiresOf() + '.' });
+    var updateExpiryBtn = h('button', { class: 'an-btn small', text: 'Update expiry', onclick: function () {
+      var v = parseInt(expirySel.value, 10);
+      if (!v) { p.expiryNever = true; p.expires = null; }
+      else { var d = new Date(S.TODAY + 'T12:00:00'); d.setDate(d.getDate() + v); p.expires = d.toISOString().slice(0, 10); p.expiryNever = false; }
+      expiryHint.textContent = 'Counted from now — currently expires ' + expiresOf() + '.';
+      J.toast('Expiry updated'); S.emit();
+    } });
+
     var body = h('div', {}, [
       h('div', { class: 'an-field' }, [h('label', { text: 'TITLE' }), h('div', {}, [h('strong', { text: p.title }), h('span', { class: 'an-badge ' + (p.status === 'Paid' ? 'ok' : p.status === 'Active' ? 'info' : 'bad'), style: 'margin-left:8px', text: p.status })])]),
       row('AMOUNT', money(p.amount) + ' KWD'),
