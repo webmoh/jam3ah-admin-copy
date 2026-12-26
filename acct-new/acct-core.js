@@ -188,9 +188,21 @@
           undone.push(p.id + ' ' + money(r.a));
         });
       });
+      // Owner (2026-12-26): voiding the refund of a class takes the refunded badge
+      // off the class with it — the refund is undone, not just un-booked — so the
+      // class is a plain cancelled class again and leaves the Refunds tab.
+      var classesUndone = [];
       store.lectures.forEach(function (l) {
-        if (l.cancelEntry === id) { l.cancelEntry = null; undone.push('class #' + l.n + ' awaiting record'); }
+        if (l.cancelEntry !== id) return;
+        l.cancelEntry = null; l.cancelMoney = null; l.cancelAmount = null;
+        classesUndone.push(l.n);
+        undone.push('class #' + l.n);
       });
+      if (classesUndone.length) {
+        store.refunds = (store.refunds || []).filter(function (r) {
+          return !(r.source === 'class' && classesUndone.indexOf(r.lec) > -1);
+        });
+      }
       (store.refunds || []).forEach(function (r) {
         if (r.entry === id) { r.entry = null; r.date = TODAY; }
       });
