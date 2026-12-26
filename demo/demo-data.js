@@ -748,3 +748,12 @@
     s.src = '/demo/customer-grants.js';
     document.head.appendChild(s);
 })();
+
+/* The payment source step also goes into the panel's original Appointments form
+   (owner decision 2026-12-26). Loaded from here so index.html needs no new tag. */
+(function () {
+    if (document.querySelector('script[src="/demo/appt-payment-source.js"]')) return;
+    var t = document.createElement('script');
+    t.src = '/demo/appt-payment-source.js';
+    document.head.appendChild(t);
+})();
