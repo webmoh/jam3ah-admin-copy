@@ -284,7 +284,7 @@
       h('div', { class: 'an-actions' }, [h('button', { class: 'an-btn primary', id: 'btnAddAccount', text: '+ Add account', onclick: function () { addAccount(); } })])]));
     var rows = S.coa.slice().sort(function (a, b) { return a.code < b.code ? -1 : 1; }).map(function (a) {
       var b = bal(a.full, ledgerAsOf);
-      return { attrs: { 'data-acct': a.code, class: a.inactive ? 'an-dim' : '' }, cells: [a.code, a.name + (a.ar ? ' / ' + a.ar : ''), a.type, b ? money(b) : '—',
+      return { attrs: { 'data-acct': a.code, class: a.inactive ? 'an-dim' : '', style: 'cursor:pointer', onclick: function () { ledgerInner = a.code; S.emit(); } }, cells: [a.code, a.name + (a.ar ? ' / ' + a.ar : ''), a.type, b ? money(b) : '—',
         (a.system ? 'System' : 'Added') + (a.inactive ? ' · Inactive' : '')] };
     });
     el.appendChild(tbl('anBalances', ['Code', 'Name (EN / AR)', 'Type', 'Balance (KWD)', ''], rows));
@@ -294,6 +294,7 @@
     S.coa.forEach(function (a) {
       acts.appendChild(h('span', { class: 'an-btnrow', style: 'margin:2px 6px 2px 0' }, [
         h('span', { class: 'an-hint', text: a.code }),
+        h('button', { class: 'an-btn small', 'data-act': 'statement', 'data-acct': a.code, text: 'Statement', onclick: function () { ledgerInner = a.code; S.emit(); } }),
         h('button', { class: 'an-btn small', 'data-act': 'rename', 'data-acct': a.code, text: 'Rename', onclick: function () { renameAccount(a); } }),
         a.system ? null : h('button', { class: 'an-btn small', 'data-act': 'toggle', 'data-acct': a.code, text: a.inactive ? 'Activate' : 'Deactivate', onclick: function () { toggleAccount(a); } })]));
     });
