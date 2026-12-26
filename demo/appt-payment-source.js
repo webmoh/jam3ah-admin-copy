@@ -377,42 +377,85 @@
  }
 
  // The rows travel with the appointment the panel creates.
+ // The vendor's create is MULTIPART (FormData), not JSON — so the rows ride as
+ // three extra form fields, and the class is written only after the server
+ // accepted the booking.
  var realFetch = window.fetch ? window.fetch.bind(window) : null;
- if (realFetch) {
- window.fetch = function (input, init) {
- try {
- var url = typeof input === 'string' ? input : (input && input.url) || '';
- var method = (init && init.method ? String(init.method) : 'GET').toUpperCase();
- if (/\/api\/appointments(\?|$)/.test(url) && method === 'POST' && init && typeof init.body === 'string' && state.students.length) {
- var b = JSON.parse(init.body);
- b.payment_students = state.students.map(function (s) {
+
+ function pad2(n) { return (n < 10 ? '0' : '') + n; }
+ function isoParts(iso) {
+ var d = iso ? new Date(iso) : new Date();
+ if (isNaN(d.getTime())) d = new Date();
+ return { date: d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()),
+ time: pad2(d.getHours()) + ':' + pad2(d.getMinutes()) };
+ }
+ function teacherPick() {
+ var t = document.getElementById('apptTeacher');
+ if (!t) return { id: 't1', name: 'Teacher One' };
+ var name = t.selectedIndex > -1 ? cleanName(t.options[t.selectedIndex].textContent) : 'Teacher One';
+ return { id: t.value || 't1', name: name || 'Teacher One' };
+ }
+ function rowsNow() {
+ drawPrices(document.getElementById('jmPaySource'));
+ return (state.students || []).map(function (s) {
  var link = s.kind === 'link';
  var amount = link ? (s.bundle === '__single' ? singlePrice(s.hours || 1) : ((bundles().filter(function (x) { return x.name === s.bundle; })[0] || {}).price || 0)) : netOf(s);
- return { name: s.name, price: s.price, discount: s.disc || 0, discount_type: s.discType, net: netOf(s), payment_source: s.kind, payment_bundle: s.bundle || null, payment_hours: link && s.bundle === '__single' ? (s.hours || 1) : null, payment_amount: r3(amount), payment_ref: s.ref || null, payment_proof: !!s.proof };
+ return { name: s.name, price: s.price, discount: s.disc || 0, discount_type: s.discType, net: netOf(s),
+ payment_source: s.kind, payment_bundle: s.bundle || null,
+ payment_hours: link && s.bundle === '__single' ? (s.hours || 1) : null,
+ payment_amount: r3(amount), payment_ref: s.ref || null, payment_proof: !!s.proof };
  });
- b.payment_total = r3(state.students.reduce(function (t, s) { return t + netOf(s); }, 0));
- b.payment_source = state.students.every(function (s) { return s.kind === 'balance'; }) ? 'balance' : 'per_student';
- init = Object.assign({}, init, { body: JSON.stringify(b) });
- b.__jmNewAppt = true;
- window.__jmLastAppt = b;
  }
- } catch (e) {}
+
+ if (realFetch) {
+ window.fetch = function (input, init) {
+ var url = typeof input === 'string' ? input : (input && input.url) || '';
+ var method = (init && init.method ? String(init.method) : 'GET').toUpperCase();
+ var isCreate = /\/api\/appointments(\?|$)/.test(url) && method === 'POST';
+ if (isCreate) {
+ window.__jmLastAppt = null;
+ try {
+ var rows = rowsNow();
+ if (rows.length) {
+ var total = r3(rows.reduce(function (t, s) { return t + s.net; }, 0));
+ var srcMode = rows.every(function (s) { return s.payment_source === 'balance'; }) ? 'balance' : 'per_student';
+ var meta = { rows: rows, total: total, source: srcMode };
+ if (init && typeof FormData !== 'undefined' && init.body instanceof FormData) {
+ init.body.append('payment_students', JSON.stringify(rows));
+ init.body.append('payment_total', String(total));
+ init.body.append('payment_source', srcMode);
+ meta.starts_at = init.body.get('starts_at');
+ meta.duration_min = init.body.get('duration_min');
+ } else if (init && typeof init.body === 'string') {
+ var b = JSON.parse(init.body);
+ b.payment_students = rows; b.payment_total = total; b.payment_source = srcMode;
+ init = Object.assign({}, init, { body: JSON.stringify(b) });
+ meta.starts_at = b.starts_at; meta.duration_min = b.duration_min;
+ } else { meta = null; }
+ if (meta) { var tp = teacherPick(); meta.teacher_id = tp.id; meta.teacher_name = tp.name; window.__jmLastAppt = meta; }
+ }
+ } catch (e) { if (window.console) console.error('[jm] payment rows attach failed', e); }
+ }
  var out = realFetch(input, init);
  // Owner (2026-12-26): the appointment the panel just created IS a class — it goes
  // into Lectures at once, and money that arrived by cash, bank, Deema or Wamd is
  // booked where it landed. A balance or a link books nothing here.
  try {
- if (/\/api\/appointments(\?|$)/.test(url) && method === 'POST' && window.__jmLastAppt) {
+ if (isCreate && window.__jmLastAppt) {
+ var meta2 = window.__jmLastAppt; window.__jmLastAppt = null;
  out.then(function (res) {
+ if (!res || !res.ok) return;
  try {
  var S2 = window.JamAcctNew && window.JamAcctNew.store;
  if (!S2) return;
- var b = window.__jmLastAppt; window.__jmLastAppt = null;
- var st = b.payment_students || [];
+ var st = meta2.rows || [];
+ if (!st.length) return;
  var first = st[0] || {};
+ var when = isoParts(meta2.starts_at);
+ var hours = meta2.duration_min ? r2(Number(meta2.duration_min) / 60) : 1;
  var n = 4000 + S2.lectures.length + 1;
- var lec = { n: n, student: first.name || 'Student', teacher: b.teacher_name || b.teacher || 'Teacher One', tid: b.teacher_id || 't1',
- date: (b.date || S2.TODAY).slice(0, 10), time: b.time || '', g: st.length || 1, hours: b.hours || 1,
+ var lec = { n: n, student: first.name || 'Student', teacher: meta2.teacher_name || 'Teacher One', tid: meta2.teacher_id || 't1',
+ date: when.date, time: when.time, g: st.length || 1, hours: hours,
  status: 'Scheduled', pay: 'Unpaid', disc: 0, bundle: first.payment_bundle || null,
  students: st.map(function (s) { return { name: s.name, price: s.price, disc: s.discount || 0, discType: s.discount_type || '%' }; }),
  rec: { teacher: null, student: null, ignore: false } };
@@ -425,13 +468,14 @@
  var kind = s.payment_source, amt = s.net || s.payment_amount || 0;
  if (!(amt > 0)) return;
  if (kind === 'cash' || kind === 'bank' || kind === 'deema' || kind === 'wamd') {
- var where = kind === 'deema' ? '1120 Deema (uncleared)' : (kind === 'wamd' ? '1020 Bank' : (kind === 'bank' ? '1020 Bank' : '1010 Cash'));
+ var where = kind === 'deema' ? '1120 Deema (uncleared)' : '1020 Bank';
+ if (kind === 'cash') where = '1010 Cash';
  var lines = [{ acct: where, dr: amt }, { acct: '2100 Student credit balances', cr: amt }];
  if (kind === 'wamd') {
  var f = S2.fee('Wamd', 'Every payment', amt);
  if (f > 0) lines = [{ acct: '1020 Bank', dr: S2.r3(amt - f) }, { acct: '5200 Payment gateway fees', dr: f }, { acct: '2100 Student credit balances', cr: amt }];
  }
- S2.postOp('topup', { type: 'lecture', ref: n, label: 'Appointment #' + n }, lec.date,
+ S2.postOp('topup', { type: 'lecture', ref: n, label: 'Appointment #' + n }, S2.TODAY,
  'Collected at booking — ' + s.name + ' — class #' + n + ' (' + kind + ')', lines);
  if (s.payment_ref) lec['pay' + kind] = s.payment_ref;
  }
@@ -445,6 +489,7 @@
  return out;
  };
  }
+
 
  function start() {
  paint();
