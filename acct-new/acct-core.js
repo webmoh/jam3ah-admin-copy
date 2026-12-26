@@ -25,7 +25,8 @@
     stud: '2100 Student credit balances', tpay: '2200 Teacher payables',
     rev: '4100 Class revenue', disc: '4800 Discounts (contra)', refrev: '4900 Refunds and credits given back (contra)',
     tcost: '5100 Teacher pay', fee: '5200 Payment gateway fees', exp: '5400 Operating expenses',
-    other: '4400 Other income', wamd: '1130 Wamd (not yet confirmed)' };
+    other: '4400 Other income', wamd: '1130 Wamd (not yet confirmed)',
+    comm: '5500 Sales commission', spay: '2400 Staff payables' };
 
 
   function money(n) { return (Math.round((+n || 0) * 1000) / 1000).toFixed(3); }
@@ -188,21 +189,9 @@
           undone.push(p.id + ' ' + money(r.a));
         });
       });
-      // Owner (2026-12-26): voiding the refund of a class takes the refunded badge
-      // off the class with it — the refund is undone, not just un-booked — so the
-      // class is a plain cancelled class again and leaves the Refunds tab.
-      var classesUndone = [];
       store.lectures.forEach(function (l) {
-        if (l.cancelEntry !== id) return;
-        l.cancelEntry = null; l.cancelMoney = null; l.cancelAmount = null;
-        classesUndone.push(l.n);
-        undone.push('class #' + l.n);
+        if (l.cancelEntry === id) { l.cancelEntry = null; undone.push('class #' + l.n + ' awaiting record'); }
       });
-      if (classesUndone.length) {
-        store.refunds = (store.refunds || []).filter(function (r) {
-          return !(r.source === 'class' && classesUndone.indexOf(r.lec) > -1);
-        });
-      }
       (store.refunds || []).forEach(function (r) {
         if (r.entry === id) { r.entry = null; r.date = TODAY; }
       });
@@ -309,10 +298,10 @@
     ['1010','Cash','Asset','النقدية'],['1020','Bank','Asset','البنك'],['1110','Payzah (uncleared)','Asset','Payzah — غير مُسوّى'],['1120','Deema (uncleared)','Asset','Deema — غير مُسوّى'],
     ['1130','Wamd (not yet confirmed)','Asset','Wamd — غير مؤكَّد'],['1190','Received / paid — account not yet classified','Asset','مقبوضات/مدفوعات غير مصنّفة'],['1200','Student accounts','Asset','حسابات الطلاب'],
     ['1290','Class charges not yet paid','Asset','رسوم حصص لم تُدفع بعد'],['2100','Student credit balances','Liability','الأرصدة الدائنة للطلاب'],['2200','Teacher payables','Liability','مستحقات المدرسين'],
-    ['2300','Tax payable','Liability','ضريبة مستحقة'],['2900','Receipts under review','Liability','مقبوضات قيد المراجعة'],['3100','Opening balance equity','Equity','حقوق ملكية افتتاحية'],
+    ['2300','Tax payable','Liability','ضريبة مستحقة'],['2400','Staff payables','Liability','مستحقات الموظفين'],['2900','Receipts under review','Liability','مقبوضات قيد المراجعة'],['3100','Opening balance equity','Equity','حقوق ملكية افتتاحية'],
     ['4100','Class revenue','Revenue','إيراد الحصص'],['4200','Bundle revenue','Revenue','إيراد الباقات'],['4300','Late-cancellation revenue','Revenue','إيراد الإلغاء'],['4400','Other income','Revenue','إيرادات أخرى'],
     ['4800','Discounts (contra)','Revenue','الخصومات'],['4900','Refunds and credits given back (contra)','Revenue','المستردات والأرصدة المُعادة'],
-    ['5100','Teacher pay','Expense','أجور المدرسين'],['5200','Payment gateway fees','Expense','رسوم بوابات الدفع'],['5300','Staff salaries','Expense','رواتب الموظفين'],['5400','Operating expenses','Expense','المصروفات التشغيلية']];
+    ['5100','Teacher pay','Expense','أجور المدرسين'],['5200','Payment gateway fees','Expense','رسوم بوابات الدفع'],['5300','Staff salaries','Expense','رواتب الموظفين'],['5400','Operating expenses','Expense','المصروفات التشغيلية'],['5500','Sales commission','Expense','عمولة المبيعات']];
   store.coa = CHART.map(function (r) { return { code: r[0], name: r[1], full: r[0] + ' ' + r[1], type: r[2], ar: r[3], system: true }; });
   store.CATS = ['Software subscription', 'Marketing', 'Office', 'Bank charges', 'Other'];
   // OPS: every operation that books an entry. sides/names describe its lines in order.
@@ -344,10 +333,16 @@
   // Owner (2026-12-26): extra time that the student's own hours pay for moves the
   // balance and writes nothing — the row is here so the table is complete.
   store.OPS.extra_balance = { label: 'Extra time from the student\u2019s balance — no entry', sides: [], names: [], noEntry: true };
+  // Owner (2026-12-26): a sales employee earns a commission on what he brought in.
+  // It is earned when the money is collected, reversed when it is refunded, and it
+  // sits as a liability until he is paid — the same shape as teacher dues.
+  store.OPS.commission = { label: 'Sales commission earned', sides: ['Dr', 'Cr'], names: ['Sales commission', 'Staff payables'] };
+  store.OPS.commission_rev = { label: 'Sales commission reversed (refund)', sides: ['Dr', 'Cr'], names: ['Staff payables', 'Sales commission'] };
+  store.OPS.comm_transfer = { label: 'Commission paid to the employee', sides: ['Dr', 'Cr'], names: ['Staff payables', 'Bank'] };
   store.def = {
     link_Payzah: [A.payzah, A.stud], link_Deema: [A.deema, A.stud], payout_Payzah: [A.bank, A.fee, A.payzah], payout_Deema: [A.bank, A.fee, A.deema],
     wamd: [A.bank, A.fee, A.stud], student: [A.stud, A.disc, A.rev], teacher: [A.tcost, A.tpay], transfer: [A.tpay, A.bank], refund: [A.stud, A.bank], refund_rev: [A.refrev, A.stud], bill_cancel: [A.tpay, A.tcost],
-    topup: [A.cash, A.stud], cancel_kept: [A.stud, A.rev], extra_cash: [A.cash, A.rev], extra_link: [A.payzah, A.rev], free_grant: [A.disc, A.stud], extra_balance: []
+    topup: [A.cash, A.stud], cancel_kept: [A.stud, A.rev], extra_cash: [A.cash, A.rev], extra_link: [A.payzah, A.rev], free_grant: [A.disc, A.stud], extra_balance: [], commission: [A.comm, A.spay], commission_rev: [A.spay, A.comm], comm_transfer: [A.spay, A.bank]
   };
   store.CATS.forEach(function (c) { store.OPS['expense_' + c] = { label: 'Expense: ' + c, sides: ['Dr', 'Cr'], names: ['Expense', 'Paid from'] }; store.def['expense_' + c] = [A.exp, A.bank]; });
   // Every operation above happens by itself, so every one of them is locked in the
@@ -497,6 +492,13 @@
   store.refundRow = function (key) {
     return (store.refunds || []).filter(function (r) { return r.key === key; })[0];
   };
+
+  // Every link already collected in this demo earns the commission of whoever
+  // recorded it, on the day it was collected — the same call the live Mark paid uses.
+  store.links.forEach(function (p) {
+    if (p.status !== 'Paid' || p.refunded >= p.amount) return;
+    store.accrueCommission(p.by, r3(p.amount - (p.refunded || 0)), { type: 'commission', ref: p.id, label: 'Payment link ' + p.id }, p.id, p.date);
+  });
 
   // Refunds the demo starts with (invented data, like everything else here): one
   // already recorded on a payment link, a class cancelled with the money given
@@ -691,6 +693,8 @@
     }
     if (!l) return res;
     l.pay = 'Paid ' + money(p.amount); l.paidBy = p.id; l.paidAmount = p.amount; res.paid = true;
+    // The money is in, so the commission it earns is booked now (not at booking).
+    res.commission = store.accrueCommission(p.by, p.amount, { type: 'commission', ref: p.id, label: 'Payment link ' + p.id }, p.id);
     // The class was already paid by another link: this second payment is a duplicate
     // and goes back, so it lands in Refunds waiting for its entry.
     if (dupOf) {
@@ -889,7 +893,57 @@
     { id: 'R-3', cat: 'Software subscription', name: 'Domain renewal', amount: 12.0, day: 28, freq: 'Yearly', month: 12, lastRecorded: '2026-10', invoices: [] }];
   store.expenses.push({ id: 'X-' + store._ex++, date: '2026-11-03', cat: 'Software subscription', desc: 'Tool A subscription', amount: 61.79, from: 'bank', fromRecurring: 'R-1', invoice: true,
     entry: store.post({ type: 'expense', ref: 'R-1', label: 'Expense X-1' }, '2026-11-03', 'Expense: Tool A subscription', [{ acct: A.exp, dr: 61.79 }, { acct: A.bank, cr: 61.79 }]) });
-  store.employees = []; // today's live panel has no employees: the replica shows the same empty state
+  // Owner (2026-12-26): every employee can carry a commission percentage on what he
+  // sells. The names match the ones the screens already record money under.
+  store.employees = [
+    { id: 'e1', name: 'Staff A', rate: 2, active: true },
+    { id: 'e2', name: 'Staff B', rate: 1.5, active: true },
+    { id: 'e3', name: 'Lamiaa', rate: 1, active: true }
+  ];
+  store.commissions = [];   // { employee, base, amount, entry, date, src }
+  store.commPays = [];      // { employee, amount, entry, date }
+  store.employee = function (name) {
+    return store.employees.filter(function (e) { return e.name === name; })[0] || null;
+  };
+  store.commissionRate = function (name) { var e = store.employee(name); return e && e.active !== false ? (+e.rate || 0) : 0; };
+  store.accrueCommission = function (by, base, src, memo, when) {
+    var rate = store.commissionRate(by);
+    if (!(rate > 0) || !(base > 0)) return null;
+    var amt = r3(base * rate / 100);
+    if (!(amt > 0)) return null;
+    var day = when || TODAY;
+    var id = store.postOp('commission', src, day, 'Commission — ' + by + ' — ' + (memo || '') + ' (' + rate + '% of ' + money(base) + ')',
+      [{ acct: store.def.commission[0], dr: amt }, { acct: store.def.commission[1], cr: amt }]);
+    store.commissions.push({ employee: by, base: base, amount: amt, entry: id, date: day, src: src });
+    return id;
+  };
+  store.reverseCommission = function (by, base, src, memo, when) {
+    var rate = store.commissionRate(by);
+    if (!(rate > 0) || !(base > 0)) return null;
+    var amt = r3(base * rate / 100);
+    if (!(amt > 0)) return null;
+    var day = when || TODAY;
+    var id = store.postOp('commission_rev', src, day, 'Commission reversed — ' + by + ' — ' + (memo || '') + ' (' + money(amt) + ')',
+      [{ acct: store.def.commission_rev[0], dr: amt }, { acct: store.def.commission_rev[1], cr: amt }]);
+    store.commissions.push({ employee: by, base: -base, amount: -amt, entry: id, date: day, src: src });
+    return id;
+  };
+  store.commissionTotals = function (name) {
+    var rows = store.commissions.filter(function (c) { return c.employee === name; });
+    var paid = store.commPays.filter(function (p) { return p.employee === name; });
+    var sum = function (list, k) { return r3(list.reduce(function (a, x) { return a + (+x[k] || 0); }, 0)); };
+    var earned = sum(rows, 'amount');
+    return { sales: sum(rows, 'base'), earned: earned, paid: sum(paid, 'amount'), due: r3(earned - sum(paid, 'amount')) };
+  };
+  store.payCommission = function (name, amount) {
+    var t = store.commissionTotals(name);
+    var amt = r3(amount != null ? amount : t.due);
+    if (!(amt > 0) || amt > t.due + 0.0005) return null;
+    var id = store.postOp('comm_transfer', { type: 'commission', ref: name, label: 'Commission ' + name }, TODAY,
+      'Commission paid — ' + name, [{ acct: store.def.comm_transfer[0], dr: amt }, { acct: store.def.comm_transfer[1], cr: amt }]);
+    store.commPays.push({ employee: name, amount: amt, entry: id, date: TODAY });
+    return id;
+  };
 
   // ── shell ───────────────────────────────────────────────────────────────
   var tabs = [], current = 'paylinks', root = null, body = null;
