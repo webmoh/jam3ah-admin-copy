@@ -92,6 +92,12 @@
       if (s.extra != null) t.extra = s.extra;
     });
   } catch (e) {}
+  // Owner (2026-12-26): the audit log carries the time the action happened, not 12:00.
+  function clockNow() {
+    var d = new Date();
+    return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+  }
+  store.clockNow = clockNow;
   store.on = function (f) { store.listeners.push(f); };
   store.emit = function () { if (store.watchStatuses) store.watchStatuses(); store.listeners.forEach(function (f) { f(); }); };
   store.feeFor = function (gw, method) {
@@ -173,7 +179,7 @@
     var e = store.entry(id);
     if (!e || e.void) return null;
     e.void = { at: TODAY, by: ME, why: why || '' };
-    store.audit.unshift({ at: TODAY + ' 12:00', by: ME, action: 'Entry voided', entry: e.id, memo: e.memo, src: e.src.label, why: why || '' });
+    store.audit.unshift({ at: TODAY + ' ' + clockNow(), by: ME, action: 'Entry voided', entry: e.id, memo: e.memo, src: e.src.label, why: why || '' });
     // Owner (2026-12-26): voiding the entry that recorded a payout puts its links
     // back where they were — paid, the money not yet received — so the payout can be
     // recorded again with the right figure. No second step.
@@ -184,7 +190,7 @@
         if (p.ePayout === id || ids.indexOf(p.id) > -1) { p.payout = false; p.ePayout = null; back.push(p.id); }
       });
       if (back.length) {
-        store.audit.unshift({ at: TODAY + ' 12:00', by: ME, action: 'Payout entry voided — links back to paid, money not received', entry: e.id, memo: back.join(', '), src: e.src.label, why: why || '' });
+        store.audit.unshift({ at: TODAY + ' ' + clockNow(), by: ME, action: 'Payout entry voided — links back to paid, money not received', entry: e.id, memo: back.join(', '), src: e.src.label, why: why || '' });
       }
     }
     // Owner (2026-12-26): voiding a refund entry puts the refund back where it was,
@@ -210,25 +216,28 @@
         if (r.entry === id) { r.entry = null; r.date = TODAY; }
       });
       if (undone.length) {
-        store.audit.unshift({ at: TODAY + ' 12:00', by: ME, action: 'Refund entry voided — the refund goes back', entry: id, memo: undone.join(', '), src: e.src.label, why: why || '' });
+        store.audit.unshift({ at: TODAY + ' ' + clockNow(), by: ME, action: 'Refund entry voided — the refund goes back', entry: id, memo: undone.join(', '), src: e.src.label, why: why || '' });
       }
     }
     return e;
   };
-  store.live = function () { return store.entries.filter(function (e) { return !e.void; }); };
+  // Owner (2026-12-26): an entry counts in a balance, a report or the ledger only
+  // after Record. While it is To review it is a draft and nothing reads it.
+  store.live = function () { return store.entries.filter(function (e) { return !e.void && e.state === 'recorded'; }); };
+  store.pending = function () { return store.entries.filter(function (e) { return !e.void && e.state !== 'recorded'; }); };
   store.record = function (id) {
     var e = store.entry(id); if (!e || e.void) return null;
     e.state = 'recorded'; e.recordedAt = TODAY; e.recordedBy = ME;
-    store.audit.unshift({ at: TODAY + ' 12:00', by: ME, action: 'Entry recorded', entry: e.id, memo: e.memo, src: e.src.label, why: '' });
+    store.audit.unshift({ at: TODAY + ' ' + clockNow(), by: ME, action: 'Entry recorded', entry: e.id, memo: e.memo, src: e.src.label, why: '' });
     return e;
   };
   store.unrecord = function (id) {
     var e = store.entry(id); if (!e || e.void) return null;
     e.state = 'review'; e.recordedAt = null; e.recordedBy = null;
-    store.audit.unshift({ at: TODAY + ' 12:00', by: ME, action: 'Entry back to review', entry: e.id, memo: e.memo, src: e.src.label, why: '' });
+    store.audit.unshift({ at: TODAY + ' ' + clockNow(), by: ME, action: 'Entry back to review', entry: e.id, memo: e.memo, src: e.src.label, why: '' });
     return e;
   };
-  store.log = function (action, memo, src) { store.audit.unshift({ at: TODAY + ' 12:00', by: ME, action: action, entry: '', memo: memo, src: src || '', why: '' }); };
+  store.log = function (action, memo, src) { store.audit.unshift({ at: TODAY + ' ' + clockNow(), by: ME, action: action, entry: '', memo: memo, src: src || '', why: '' }); };
   store.entry = function (id) { return store.entries.filter(function (e) { return e.id === id; })[0]; };
   store.balance = function (acct) { var b = 0; store.live().forEach(function (e) { e.lines.forEach(function (l) { if (l.acct === acct) b += l.dr - l.cr; }); }); return r3(b); };
 
@@ -809,6 +818,9 @@
   store.settleCancelled = function (l, choice, amount) {
     if (!l || l.status !== 'Cancelled' || l.cancelMoney) return null;
     var paid = store.paidAmountOf(l);
+    // Owner (2026-12-26): money that never came in cannot be refunded. With nothing
+    // collected the only answers are hours or a credit.
+    if (choice === 'refund' && !(paid > 0)) choice = 'credit';
     // The owner (2026-12-26): the refund amount is typed by hand — a class is often
     // refunded in part, depending on why it was cancelled.
     var give = (amount != null && amount >= 0) ? r3(amount) : paid;
@@ -944,6 +956,14 @@
   store.reverseCommission = function (by, base, src, memo, when) {
     var rate = store.commissionRate(by);
     if (!(rate > 0) || !(base > 0)) return null;
+    // Owner (2026-12-26): only a commission that was actually booked can be taken
+    // back — a refund of money that earned no commission reverses nothing.
+    var ref = src && src.ref;
+    var booked = r3((store.commissions || []).filter(function (x) {
+      return x.employee === by && (!ref || (x.src && x.src.ref === ref));
+    }).reduce(function (a, x) { return a + (+x.base || 0); }, 0));
+    if (!(booked > 0)) return null;
+    base = Math.min(base, booked);
     var amt = r3(base * rate / 100);
     if (!(amt > 0)) return null;
     var day = when || TODAY;
@@ -1031,6 +1051,13 @@
   // "NEW" / "AS IS" / "from the journal" are gone for good.
   var CSS_NO_TAGS = '.an-tag{display:none !important}';
   var _noTags = document.createElement('style'); _noTags.textContent = CSS_NO_TAGS; document.head.appendChild(_noTags);
+  // Everything the demo starts with has already been checked against the bank, so
+  // it is Recorded; anything posted from here on starts To review, as the owner asked.
+  store.entries.forEach(function (e) {
+    if (e.recordedAt) return;
+    e.state = 'recorded'; e.recordedAt = e.date; e.recordedBy = ME;
+  });
+
   var ORDER = ['paylinks', 'lectures', 'entries', 'expenses', 'employees', 'payable', 'pricing', 'ledger', 'settings', 'reports'];
   function render() {
     if (!root) return;
