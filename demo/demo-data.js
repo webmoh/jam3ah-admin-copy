@@ -745,7 +745,7 @@
 (function () {
     if (document.querySelector('script[src="/demo/customer-grants.js"]')) return;
     var s = document.createElement('script');
-    s.src = 'demo/customer-grants.js?v=4';
+    s.src = 'demo/customer-grants.js?v=5';
     document.head.appendChild(s);
 })();
 
