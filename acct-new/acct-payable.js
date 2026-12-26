@@ -12,7 +12,7 @@
   var J = window.JamAcctNew, S = J.store, U = J.util, h = U.h, A = U.A, money = U.money, r3 = U.r3;
   // extra fake bills so the tab has something to show
   [['t1', 3001, 'Student A', '2026-11-24', 9], ['t1', 3002, 'Student B', '2026-11-25', 12.75], ['t2', 3003, 'Student C', '2026-11-26', 20]].forEach(function (b) {
-    var id = S.post({ type: 'lecture', ref: b[1], label: 'Lectures #' + b[1] }, b[3], 'Class #' + b[1] + ' teacher bill', [{ acct: A.tcost, dr: b[4] }, { acct: A.tpay, cr: b[4] }]);
+    var id = S.postOp('teacher', { type: 'lecture', ref: b[1], label: 'Lectures #' + b[1] }, b[3], 'Class #' + b[1] + ' teacher bill', [{ acct: A.tcost, dr: b[4] }, { acct: A.tpay, cr: b[4] }]);
     S.bills.push({ id: 'B-' + (S._bill++), lec: b[1], tid: b[0], lesson: 'Class #' + b[1] + ' ' + b[2], date: b[3], amount: b[4], paid: 0, entry: id });
     var l = S.lectures.filter(function (x) { return x.n === b[1]; })[0]; if (l) l.rec.teacher = id;
   });
@@ -27,7 +27,7 @@
     var body = h('div', {}, [h('p', { class: 'an-note', text: b.lesson + ' / bill ' + money(b.amount) + ' KWD. Books a REVERSING entry; the original entry stays.' }), h('div', { class: 'an-field' }, [h('label', { text: 'Reason (required)' }), reason]), pk.el, err]);
     J.modal('Cancel teacher bill', body, [{ label: 'Back' }, { label: 'Cancel bill', cls: 'danger', fn: function () {
       if (!reason.value.trim()) { err.textContent = 'A reason is required'; return false; }
-      b.eCancel = S.post({ type: 'billcancel', ref: b.id, label: 'Bill cancel ' + b.id }, S.TODAY, 'Cancelled teacher bill: ' + b.lesson + ' (' + reason.value.trim() + ')', pk.lines());
+      b.eCancel = S.postOp('bill_cancel', { type: 'billcancel', ref: b.id, label: 'Bill cancel ' + b.id }, S.TODAY, 'Cancelled teacher bill: ' + b.lesson + ' (' + reason.value.trim() + ')', pk.lines());
       b.cancelled = true; b.reason = reason.value.trim(); S.log('Teacher bill cancelled', b.lesson + ': ' + b.reason, 'Payable'); S.audit[0].why = b.reason; S.audit[0].entry = b.eCancel;
       J.toast('Bill cancelled, reversing entry booked'); S.emit();
     } }]);
@@ -54,7 +54,7 @@
       open(t.id).forEach(function (bl) { if (left <= 0) return; var p = Math.min(r3(bl.amount - bl.paid), left); left = r3(left - p); bl.paid = r3(bl.paid + p); alloc.push({ bill: bl, amt: p }); });
       var acctOut = from.value === 'Cash' ? A.cash : A.bank;
       var lines = pk.lines().map(function (l) { return l.cr ? { acct: acctOut, cr: l.cr } : l; });
-      var e = S.post({ type: 'transfer', ref: id, label: 'Transfer ' + id }, date.value, 'Teacher transfer: ' + t.name + ' / ' + from.value + ' / ' + ref.value.trim(), lines);
+      var e = S.postOp('transfer', { type: 'transfer', ref: id, label: 'Transfer ' + id }, date.value, 'Teacher transfer: ' + t.name + ' / ' + from.value + ' / ' + ref.value.trim(), lines);
       S.transfers.unshift({ id: id, tid: t.id, name: t.name, amount: a, date: date.value, ref: ref.value.trim(), from: from.value, entry: e, alloc: alloc });
       J.toast('Transfer recorded'); S.emit();
     } }]);
