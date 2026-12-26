@@ -232,6 +232,18 @@
         list.forEach(function (x) { var v = parseInt(x.id, 10); if (!isNaN(v) && v > n) n = v; });
         return n + 1;
     }
+    // The booking form posts MULTIPART (FormData); read its plain string fields
+    // so a create made in the panel lands as a real record, not an empty one.
+    function readForm(init) {
+        var out = {};
+        try {
+            var fd = init && init.body;
+            if (!fd || typeof fd.forEach !== 'function') return out;
+            fd.forEach(function (v, k) { if (typeof v === 'string') out[k] = v; });
+        } catch (_) { /* ignore */ }
+        return out;
+    }
+
     function readBody(init) {
         try {
             if (!init || init.body == null) return null;
@@ -400,6 +412,25 @@
 
             if (seg.length === 1) {                    // the collection itself
                 if (method === 'GET') return json(list);
+                // A new appointment: built from the form the way the real API builds
+                // it (student, teacher, time, charge), and answered in the shape the
+                // panel reads — { success, appointment } — so the row renders and the
+                // form closes on a real save.
+                if (c === 'appointments') {
+                    var f = readForm(init);
+                    var tHit = TEACHERS.filter(function (t) { return String(t.id) === String(f.teacher_id); })[0];
+                    var sHit = SUBMISSIONS.filter(function (x) { return String(x.id) === String(f.submission_id); })[0];
+                    var madeA = appt(nextId(list), f.client_name || (sHit && sHit.full_name) || 'Student',
+                        (tHit && tHit.name) || 'Teacher One', f.starts_at || new Date().toISOString(),
+                        f.subject || (sHit && sHit.subject) || '', 'scheduled', {});
+                    var coll = f.charge_collection || '';
+                    madeA.charge_state = f.charge_mode === 'none' ? 'none'
+                        : (coll === 'collected' ? 'collected' : (coll === 'link' ? 'link' : 'none'));
+                    madeA.charge_kwd = f.charge_mode === 'none' ? 0 : 17;
+                    if (f.payment_students) madeA.payment_students = f.payment_students;
+                    list.unshift(madeA);
+                    return json({ success: true, appointment: madeA }, 201);
+                }
                 var created = merge(readBody(init) || {}, { id: nextId(list) });
                 list.unshift(created);
                 return json(created, 201);
