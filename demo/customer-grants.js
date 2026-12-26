@@ -266,6 +266,8 @@
                     if (how === 'wamd' && q('wamd').value.trim()) memo += ' · Wamd ' + q('wamd').value.trim();
                     var eid = S2.postOp('topup', { type: 'link', ref: g.id, label: 'Grant ' + g.id }, new Date().toISOString().slice(0, 10), memo, [{ acct: acct, dr: price }, { acct: A.stud, cr: price }]);
                     g.entry = eid;
+                    // the money is in, so the recorder's commission is earned now
+                    if (by) S2.accrueCommission(by, price, { type: 'commission', ref: g.id, label: 'Grant ' + g.id }, mode === 'manual' ? 'manual credit' : label);
                 } else {
                     var U2 = window.JamAcctNew.util, A2 = U2.A;
                     var memoF = (mode === 'manual' ? 'Free manual credit — ' + h1(hours) + ' h'
@@ -411,3 +413,4 @@
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
     else start();
 })();
+
