@@ -142,6 +142,7 @@
  syncRow(host, s);
  paintAmt(host, s);
  setMsg(host);
+ syncVendorMoney();
  lock(host);
  });
  return sel;
@@ -288,6 +289,32 @@
  });
  }
 
+ // The vendor keeps its own "Received into" (Cash/Bank) on the create form. It is
+ // hidden — the panel is the ONE place the money is chosen — and this keeps the
+ // vendor's value in step with the rows, so Create is never refused for a field
+ // nobody can see. The books never read this: 1010 / 1020 / 1120 come from the row.
+ function vendorWord(kind) {
+ if (kind === 'cash') return 'cash';
+ if (kind === 'bank' || kind === 'wamd' || kind === 'deema') return 'bank';
+ return '';
+ }
+ function syncVendorMoney() {
+ var el = document.getElementById('apptMoneyAcct');
+ if (!el) return;
+ var st = state.students || [];
+ var kind = '';
+ for (var i = 0; i < st.length; i++) {
+ var w = vendorWord(st[i].kind);
+ if (w) { kind = w; break; }
+ }
+ el.dataset.value = kind;
+ [].forEach.call(el.querySelectorAll('[data-moneyacct]'), function (b) {
+ var on = !!kind && b.dataset.moneyacct === kind;
+ b.classList.toggle('active', on);
+ b.setAttribute('aria-pressed', on ? 'true' : 'false');
+ });
+ }
+
  function setMsg(host) {
  var msg = host.querySelector('#jmPsMsg');
  if (!msg) return;
@@ -354,7 +381,7 @@
  guardSubmit(host);
  }
  if (isNewForm()) {
- ['apptQuoteLine', 'apptChargeToggle', 'apptCustomWrap', 'apptDiscountWrap', 'apptBalanceChip', 'apptGrantField', 'apptCollectToggle', 'apptCreditBox', 'apptLinkOpts', 'apptWhoPaysField', 'apptSplitCheck', 'apptSplitWrap', 'apptDeemaWrap', 'apptProofWrap'].forEach(function (id) {
+ ['apptQuoteLine', 'apptChargeToggle', 'apptCustomWrap', 'apptDiscountWrap', 'apptBalanceChip', 'apptGrantField', 'apptCollectToggle', 'apptCreditBox', 'apptLinkOpts', 'apptWhoPaysField', 'apptSplitCheck', 'apptSplitWrap', 'apptDeemaWrap', 'apptProofWrap', 'apptMoneyAcctField'].forEach(function (id) {
  var el = document.getElementById(id);
  if (el && el.style.display !== 'none') el.style.display = 'none';
  });
@@ -367,6 +394,7 @@
  }
  drawPrices(host);
  setMsg(host);
+ syncVendorMoney();
  lock(host);
  var sb = document.getElementById('apptFormSubmit');
  if (sb) {
