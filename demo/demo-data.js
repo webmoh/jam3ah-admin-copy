@@ -424,9 +424,14 @@
                         (tHit && tHit.name) || 'Teacher One', f.starts_at || new Date().toISOString(),
                         f.subject || (sHit && sHit.subject) || '', 'scheduled', {});
                     var coll = f.charge_collection || '';
+                    var rowsA = [];
+                    try { rowsA = JSON.parse(f.payment_students || '[]') || []; } catch (_) { rowsA = []; }
+                    var paidNow = rowsA.some(function (r) { return ['cash', 'bank', 'deema', 'wamd'].indexOf(r.payment_source) > -1; });
+                    var anyLink = rowsA.some(function (r) { return r.payment_source === 'link'; });
                     madeA.charge_state = f.charge_mode === 'none' ? 'none'
-                        : (coll === 'collected' ? 'collected' : (coll === 'link' ? 'link' : 'none'));
-                    madeA.charge_kwd = f.charge_mode === 'none' ? 0 : 17;
+                        : (coll === 'link' || anyLink ? 'link' : (paidNow || coll === 'collected' ? 'collected' : 'none'));
+                    var amtA = Number(f.payment_total || 0);
+                    madeA.charge_kwd = f.charge_mode === 'none' ? 0 : (amtA > 0 ? amtA : 17);
                     if (f.payment_students) madeA.payment_students = f.payment_students;
                     list.unshift(madeA);
                     return json({ success: true, appointment: madeA }, 201);
@@ -785,7 +790,7 @@
 (function () {
     if (document.querySelector('script[src="/demo/appt-payment-source.js"]')) return;
     var t = document.createElement('script');
-    t.src = 'demo/appt-payment-source.js?v=17';
+    t.src = 'demo/appt-payment-source.js?v=16';
     document.head.appendChild(t);
 })();
 
