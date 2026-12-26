@@ -66,7 +66,12 @@
     td(l.date + ' ' + l.time, 'an-nowrap');
     td(l.g + (l.g === 1 ? ' student' : ' students') + ', ' + l.hours + ' h', 'an-nowrap');
     td(h('span', { class: 'an-badge' + (l.status === 'Completed' ? ' ok' : l.status === 'Cancelled' ? ' bad' : ' info'), text: l.status }));
-    td(h('span', { class: 'an-nowrap' }, [l.pay, l.paidBy ? h('span', { class: 'an-badge ok', style: 'margin-left:6px', title: 'Paid by payment link ' + l.paidBy, text: 'by link' }) : null]), 'an-nowrap');
+    td(h('span', { class: 'an-nowrap' }, [l.pay,
+      l.source === 'balance' ? h('span', { class: 'an-badge info', style: 'margin-left:6px', title: 'Paid from the balance — ' + l.bundle, text: 'balance · ' + String(l.bundle || '').replace('Package ', '') }) : null,
+      l.source === 'link' && !l.paidBy ? h('span', { class: 'an-badge warn', style: 'margin-left:6px', title: 'Waiting for payment link ' + (l.link || ''), text: 'link ' + (l.link || '') }) : null,
+      l.paidBy ? h('span', { class: 'an-badge ok', style: 'margin-left:6px', title: 'Paid by payment link ' + l.paidBy, text: 'by link' }) : null,
+      l.hoursUsed ? h('span', { class: 'an-badge', style: 'margin-left:6px', title: 'Its hours have left the balance', text: '−' + l.hours + ' h' }) : null
+    ]), 'an-nowrap');
     if (l.imported) {
       tr.appendChild(h('td', { colspan: 6, class: 'an-nowrap' }, [h('span', { class: 'an-badge', text: 'CRM-imported, no money: no actions' })]));
       return tr;
@@ -81,6 +86,11 @@
     if (rec.teacher) acts.appendChild(h('button', { class: 'an-btn small danger', 'data-act': 'undo-teacher', text: 'Undo', onclick: function () { undo(l, 'teacher'); } }));
     acts.appendChild(h('button', { class: 'an-btn small', 'data-act': 'student', disabled: !ok || !!rec.student || rec.ignore, text: rec.student ? 'Student ✓' : 'Student', onclick: function () { pressStudent(l); } }));
     if (rec.autoStudent) acts.appendChild(h('span', { class: 'an-hint', style: 'font-size:.7rem;align-self:center', text: 'pressed by the link' }));
+    if (l.status === 'Scheduled' && !l.imported) acts.appendChild(h('button', { class: 'an-btn small', 'data-act': 'complete', title: 'The class happened: its hours leave the balance', text: 'Done', onclick: function () {
+      var c = S.completeClass(l.n);
+      if (c) { J.toast('Class #' + l.n + ' done' + (c.hoursUsed ? ' — ' + l.hours + ' h left ' + String(l.bundle || '').replace('Package ', '') : '')); }
+      S.emit();
+    } }));
     if (rec.student) acts.appendChild(h('button', { class: 'an-btn small danger', 'data-act': 'undo-student', text: 'Undo', onclick: function () { undo(l, 'student'); } }));
     acts.appendChild(h('button', { class: 'an-btn small', 'data-act': 'ignore', disabled: !!(rec.teacher || rec.student) || rec.ignore, text: rec.ignore ? 'Ignored' : 'Ignore', onclick: function () { rec.ignore = true; S.log('Ignore', 'Class #' + l.n, 'Lectures #' + l.n); S.emit(); } }));
     if (rec.ignore) acts.appendChild(h('button', { class: 'an-btn small danger', 'data-act': 'undo-ignore', text: 'Undo', onclick: function () { undo(l, 'ignore'); } }));
@@ -93,7 +103,9 @@
 
   function render(el) {
     el.appendChild(h('div', { class: 'an-head' }, [h('h2', { text: 'Lectures' }),
-      h('div', { class: 'an-actions' }, [h('span', { class: 'an-note', style: 'margin:0', text: 'Same list as Appointments. Revenue and teacher dues are booked here, by you, after the class.' })])]));
+      h('div', { class: 'an-actions' }, [
+        h('button', { class: 'an-btn primary', id: 'btnNewClass', text: '+ New class', onclick: function () { J.newClassModal(); } }),
+        h('span', { class: 'an-note', style: 'margin:0', text: 'Same list as Appointments. Revenue and teacher dues are booked here, by you, after the class.' })])]));
     var fl = h('div', { class: 'an-filters' });
     [['all', 'All'], ['upcoming', 'Upcoming'], ['past', 'Past'], ['pending', 'Pending']].forEach(function (f) {
       fl.appendChild(h('button', { class: 'an-chip' + (filter === f[0] ? ' active' : ''), text: f[1], onclick: function () { filter = f[0]; S.emit(); } }));
@@ -115,3 +127,11 @@
   J.register('lectures', { label: 'Lectures', tag: 'NEW', render: render });
 })();
 
+/* The new-class form lives in its own file; loaded from here so index.html needs
+   no extra tag. */
+(function () {
+  if (document.querySelector('script[src="/acct-new/acct-newclass.js"]')) return;
+  var s = document.createElement('script');
+  s.src = '/acct-new/acct-newclass.js';
+  document.head.appendChild(s);
+})();
