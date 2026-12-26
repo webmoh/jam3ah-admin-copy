@@ -102,6 +102,9 @@ var MOVES = [
   { date: '23 Dec 2026', what: 'Quick support bundle — 3.0 h', pool: 'quick',  h: +3.0, k: +48.000,  kind: 'credit' }
 ];
 
+/* The ledger is shown in date order, so the running balance always reads forward. */
+MOVES.sort(function (a, b) { return new Date(a.date) - new Date(b.date); });
+
 function f3(n) { return Number(n).toFixed(3); }
 function h1(n) { return Number(n).toFixed(1); }
 
