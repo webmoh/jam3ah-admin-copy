@@ -158,7 +158,7 @@
   function moneyAccts() { return ['1010 Cash', '1020 Bank', '1110 Payzah (uncleared)', '1120 Deema (uncleared)', '1130 Wamd (not yet confirmed)', '1190 Received / paid — account not yet classified']; }
   function revAccts() { return ['4100 Class revenue', '4200 Bundle revenue', '4300 Late-cancellation revenue', '4400 Other income']; }
   function contraAccts() { return ['4800 Discounts (contra)', '4900 Refunds and credits given back (contra)']; }
-  function expAccts() { return ['5100 Teacher pay', '5200 Payment gateway fees', '5300 Staff salaries', '5400 Operating expenses']; }
+  function expAccts() { return ['5100 Teacher pay', '5200 Payment gateway fees', '5300 Staff salaries', '5400 Operating expenses', '5500 Sales commission']; }
   function sumBal(list, asOf) { var t = 0; list.forEach(function (a) { t += bal(a, asOf); }); return r3(t); }
   // movement of every account over a period, with the opening it started from
   function movement(from, to) {
