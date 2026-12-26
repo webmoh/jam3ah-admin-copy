@@ -11,7 +11,10 @@
   function sel(opts, v) { return h('select', { class: 'an-select' }, opts.map(function (o) { var e = h('option', { text: o }); if (o === v) e.selected = true; return e; })); }
 
   function book(o, close) {
-    var id = S.postOp('expense_' + (o.cat || 'Other'), { type: 'expense', ref: o.rid || '', label: 'Expense' }, o.date, 'Expense: ' + o.desc, o.lines);
+    // The category decides the Debit account; the Credit comes from the one Expense row.
+    var lines = o.lines.map(function (l) { return { acct: l.acct, dr: l.dr, cr: l.cr }; });
+    for (var i = 0; i < lines.length; i++) { if (lines[i].dr > 0) { lines[i].acct = S.catAccount(o.cat || 'Other'); break; } }
+    var id = S.postOp('expense', { type: 'expense', ref: o.rid || '', label: 'Expense' }, o.date, 'Expense: ' + o.desc, lines);
     var x = { id: 'X-' + (S._ex++), date: o.date, cat: o.cat, desc: o.desc, amount: o.amount, from: o.from, fromRecurring: o.rid || null, invoice: !!o.invoice, entry: id };
     S.entries[S.entries.length - 1].src.label = 'Expense ' + x.id; S.entries[S.entries.length - 1].src.ref = x.id;
     S.expenses.unshift(x); return x;
@@ -20,7 +23,16 @@
     var date = h('input', { class: 'an-input', type: 'date', id: 'exDate', value: pre ? pre.date : S.TODAY });
     var cat = sel(CATS, pre ? pre.cat : CATS[0]), desc = h('input', { class: 'an-input wide', id: 'exDesc', value: pre ? pre.name : '' });
     var amt = h('input', { class: 'an-input num', id: 'exAmt', type: 'number', step: '0.001', value: pre ? pre.amount : '' });
-    var pk = J.picker('expense_' + cat.value, [0, 0]); function upd() { var a = r3(parseFloat(amt.value)) || 0; pk.el.parentNode && pk.el.parentNode.replaceChild((pk = J.picker('expense_' + cat.value, [a, a])).el, pk.el); } amt.addEventListener('input', function () { var a = r3(parseFloat(amt.value)) || 0; pk.set([a, a]); }); cat.addEventListener('change', upd); var pkHost = h('div', {}, [pk.el]); var inv = h('input', { type: 'checkbox', id: 'exInv' }), err = h('div', { class: 'an-err' });
+    var pk = J.picker('expense', [0, 0]);
+    function drSel() { return pk.el.querySelectorAll('select')[0]; }
+    function applyCat() { var s = drSel(); if (s) s.value = S.catAccount(cat.value); }
+    applyCat();
+    function bindDr() { var s = drSel(); if (s && !s.__jmCatBound) { s.__jmCatBound = true; s.addEventListener('change', function () { S.catAcct[cat.value] = s.value; S.saveCatAcct(); }); } }
+    bindDr();
+    function upd() { var a = r3(parseFloat(amt.value)) || 0; pk.el.parentNode && pk.el.parentNode.replaceChild((pk = J.picker('expense', [a, a])).el, pk.el); applyCat(); bindDr(); }
+    amt.addEventListener('input', function () { var a = r3(parseFloat(amt.value)) || 0; pk.set([a, a]); });
+    cat.addEventListener('change', upd);
+    var pkHost = h('div', {}, [pk.el]); var inv = h('input', { type: 'checkbox', id: 'exInv' }), err = h('div', { class: 'an-err' });
     var b = h('div'); [f('Date', date), f('Category', cat), f('Description', desc), f('Amount (KWD)', amt), pkHost, h('div', { class: 'an-field' }, [h('label', {}, [inv, ' Invoice attached (optional)'])]), err].forEach(function (x) { b.appendChild(x); });
     J.modal(pre ? 'Record recurring expense' : 'Add expense', b, [{ label: 'Cancel' }, { label: pre ? 'Confirm and record' : 'Add expense', cls: 'primary', fn: function () {
       var a = r3(parseFloat(amt.value)); if (!(a > 0) || !desc.value.trim() || !date.value) { err.textContent = 'Date, description and amount are required'; return false; }
