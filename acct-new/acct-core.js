@@ -239,7 +239,9 @@
     return g;
   };
   store.useHours = function (customer, bundleName, hours, date, ref) {
-    var b = store.bundle(bundleName); if (!b) return null;
+    var b = store.bundle(bundleName);
+    // Hours with no catalogue bundle (a manual credit) sit in Normal hours.
+    if (!b) { store.moves.push({ customer: customer, date: date, what: 'Class ' + ref, pool: 'normal', h: -hours, k: 0, kind: 'class', ref: ref }); return null; }
     var per = r3(b.price / b.hours);
     store.moves.push({ customer: customer, date: date, what: 'Class ' + ref, pool: store.poolKey(b.name), h: -hours, k: -r3(per * hours), kind: 'class', ref: ref });
   };
@@ -350,8 +352,18 @@
     var up = p.gw === 'Deema' ? A.deema : A.payzah;
     p.gw = p.gw || 'Payzah'; p.method = p.method || 'KNET'; p.date = TODAY;
     p.status = 'Paid';
-    p.eCollect = store.post({ type: 'link', ref: p.id, label: 'Payment link ' + p.id }, p.date, 'Link ' + p.id + ' paid (' + p.gw + ')', [{ acct: up, dr: p.amount }, { acct: A.stud, cr: p.amount }]);
+    var creditAcct = p.extra ? A.rev : A.stud;
+    p.eCollect = store.post({ type: 'link', ref: p.id, label: 'Payment link ' + p.id }, p.date, 'Link ' + p.id + ' paid (' + p.gw + ')' + (p.extra ? ' — extra time' : ''), [{ acct: up, dr: p.amount }, { acct: creditAcct, cr: p.amount }]);
     res.entry = p.eCollect;
+    // A link for extra time pays for the minutes only (manual p.206).
+    if (p.extra) { res.extra = true; return res; }
+    // A bundle / top-up / manual-credit link grants the hours when it is paid.
+    if (!l && p.grant) {
+      var g = p.grant;
+      store.moves.push({ customer: g.customer, date: p.date, what: g.what, pool: store.poolKey(g.bundle), h: g.hours, k: p.amount, kind: 'credit', ref: p.id });
+      store.grants.push({ id: 'G-' + (store._grant = (store._grant || 0) + 1), customer: g.customer, bundle: g.bundle, hours: g.hours, price: p.amount, date: p.date, link: p.id });
+      res.granted = p.id;
+    }
     if (!l) return res;
     l.pay = 'Paid ' + money(p.amount); l.paidBy = p.id; l.paidAmount = p.amount; res.paid = true;
     res.granted = store.grantBundle(l.student, l.bundle, p.id, p.date);
@@ -471,6 +483,50 @@
     l.status = 'Scheduled'; l._seen = 'Scheduled'; l.noShow = false; l.cancelMoney = null; l.cancelWhy = null; l.cancelAt = null;
     store.log('Cancel undone', 'Class #' + n, 'Lectures #' + n);
     return l;
+  };
+
+  // ── extra time on a class (manual pp. 203-207) ─────────────────────────────
+  // The charge is priced from the prices stored when the class was booked (p.205).
+  store.hourRate = function (bundleName) {
+    var b = store.bundle(bundleName);
+    return (b && b.hours > 0) ? r3(b.price / b.hours) : 0;
+  };
+  store.extraCharge = function (l, minutes) {
+    if (!l || !(l.price > 0) || !(l.hours > 0) || !(minutes > 0)) return 0;
+    return r3((l.price / (l.hours * 60)) * minutes);
+  };
+
+  store.extraTime = function (n, o) {
+    o = o || {};
+    var l = store.lectures.filter(function (x) { return x.n === n; })[0];
+    if (!l || l.imported || l.status === 'Cancelled') return null;
+    var min = Math.round(o.minutes || 0);
+    if (!(min > 0)) return null;
+    var res = { minutes: min, entry: null, hours: 0, link: null, amount: r3(o.amount || 0) };
+    l.extraMin = (l.extraMin || 0) + min;
+    if (o.mode === 'bundle') {
+      // No charge: the student's hours pay for the extra minutes (p.207).
+      var eh = r3(min / 60);
+      l.hours = r3((l.hours || 0) + eh);
+      res.hours = eh;
+      if (l.hoursUsed) store.useHours(l.student, l.bundle || 'Normal hours', eh, l.date, l.n + ' extra');
+      l.extraCharge = r3((l.extraCharge || 0));
+    } else if (o.mode === 'link') {
+      var amt = r3(o.amount || store.extraCharge(l, min));
+      var p = { id: 'PL-' + (store._pl = (store._pl || 300) + 1), title: 'Extra time +' + min + ' min — class #' + n, customer: l.student, purpose: 'Extra time', amount: amt, status: 'Active', gw: '', method: '', date: TODAY, payout: false, refunded: 0, lec: n, extra: true };
+      store.links.unshift(p);
+      res.link = p.id; res.amount = amt;
+      l.extraLink = p.id;
+      l.extraCharge = r3((l.extraCharge || 0) + amt);
+    } else if (o.amount > 0) {
+      var acct = o.mode === 'deema' ? A.deema : (o.mode === 'wamd' ? A.bank : (o.into === 'Bank' ? A.bank : A.cash));
+      var memo = 'Class #' + n + ' extra time ' + min + ' min (' + (o.mode === 'deema' ? 'Deema ' + (o.ref || '') : o.mode === 'wamd' ? 'Wamd' + (o.ref ? ' ' + o.ref : '') : (o.into || 'Cash')) + ')';
+      res.entry = store.post({ type: 'lecture', ref: n, label: 'Lectures #' + n }, TODAY, memo, [{ acct: acct, dr: o.amount }, { acct: A.rev, cr: o.amount }]);
+      l.extraCharge = r3((l.extraCharge || 0) + o.amount);
+      l.extraProof = o.proof || null;
+    }
+    store.log('Extra time +' + min + ' min', 'Class #' + n, 'Lectures #' + n);
+    return res;
   };
 
   // expenses and recurring, employees
