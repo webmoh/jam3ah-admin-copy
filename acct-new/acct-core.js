@@ -78,7 +78,7 @@
   };
   store.TODAY = TODAY; store.ME = ME; store.A = A;
   store.on = function (f) { store.listeners.push(f); };
-  store.emit = function () { store.listeners.forEach(function (f) { f(); }); };
+  store.emit = function () { if (store.watchStatuses) store.watchStatuses(); store.listeners.forEach(function (f) { f(); }); };
   store.feeFor = function (gw, method) {
     var r = store.fees.filter(function (x) { return x.gw === gw && x.method === method; })[0] ||
       store.fees.filter(function (x) { return x.gw === gw && (x.method === 'Any method' || x.method === 'Every payment'); })[0];
@@ -175,6 +175,7 @@
     l.basis = b.text;
   });
   store.lectures[1].price = store.classPrice(2, 1.5);
+  store.lectures.forEach(function (l) { l._seen = l.status; });
   // 3000 is already recorded (shows the Done + locked state)
   (function () {
     var src = { type: 'lecture', ref: 3000, label: 'Lectures #3000' };
@@ -265,7 +266,7 @@
     var n = 3100 + (store._lec = (store._lec || 0) + 1);
     var l = {
       n: n, student: o.student, teacher: store.teacherName(o.tid), tid: o.tid,
-      date: o.date, time: o.time, g: o.g, hours: o.hours, status: 'Scheduled',
+      date: o.date, time: o.time, g: o.g, hours: o.hours, status: 'Scheduled', _seen: 'Scheduled',
       pay: 'Unpaid', disc: 0, bundle: o.bundle || null, source: o.source,
       rec: { teacher: null, student: null, ignore: false }
     };
@@ -285,17 +286,54 @@
     return l;
   };
 
-  // The class is done: its hours leave the bundle it was paid from.
-  store.completeClass = function (n) {
-    var l = store.lectures.filter(function (x) { return x.n === n; })[0];
-    if (!l || l.status === 'Completed') return null;
-    l.status = 'Completed';
+  // The owner's rule (2026-12-26): the moment a class becomes Completed, its hour
+  // leaves the student's balance and the Student button is pressed for it - the
+  // revenue entry is written. Both hang off the status, not off the button, so any
+  // path that completes a class does both.
+  store.settleCompleted = function (l) {
+    if (!l || l.status !== 'Completed' || l.imported) return [];
+    var did = [];
     if (l.bundle && !l.hoursUsed && (l.source === 'balance' || l.paidBy)) {
       store.useHours(l.student, l.bundle, l.hours, l.date, l.n);
       l.hoursUsed = true;
       l.hoursPending = false;
+      did.push('hours');
     }
+    if (!l.rec.student && l.price > 0 && !l.rec.ignore) {
+      var n = r3(l.price * (1 - (l.disc || 0) / 100)), d = r3(l.price - n);
+      l.rec.student = store.post({ type: 'lecture', ref: l.n, label: 'Lectures #' + l.n }, l.date, 'Class #' + l.n + ' revenue (' + l.student + ')',
+        [{ acct: A.stud, dr: n }, { acct: A.disc, dr: d }, { acct: A.rev, cr: l.price }]);
+      l.rec.autoStudent = true;
+      did.push('student');
+    }
+    return did;
+  };
+
+  // Every class remembers the status it was last seen with; a change to Completed
+  // is settled once, whoever made it.
+  store.watchStatuses = function () {
+    store.lectures.forEach(function (l) {
+      if (l._seen === undefined) { l._seen = l.status; return; }
+      if (l._seen === l.status) return;
+      var prev = l._seen;
+      l._seen = l.status;
+      if (l.status === 'Completed' && prev !== 'Completed') store.settleCompleted(l);
+    });
+  };
+
+  store.setStatus = function (n, st) {
+    var l = store.lectures.filter(function (x) { return x.n === n; })[0];
+    if (!l || l.status === st) return null;
+    l.status = st;
+    l._seen = st;
+    if (st === 'Completed') store.settleCompleted(l);
     return l;
+  };
+
+  // The class is done: its hours leave the bundle it was paid from and the Student
+  // button is pressed (the status change does both).
+  store.completeClass = function (n) {
+    return store.setStatus(n, 'Completed');
   };
 
   // A class paid by a payment link. The owner's rule (2026-12-26):
@@ -325,7 +363,7 @@
       l.rec.autoStudent = true;
       res.student = l.rec.student;
     }
-    if (l.status === 'Completed') { store.useHours(l.student, l.bundle, l.hours, l.date, l.n); res.used = true; }
+    if (l.status === 'Completed') { store.settleCompleted(l); res.used = !!l.hoursUsed; }
     else l.hoursPending = true;
     return res;
   };
