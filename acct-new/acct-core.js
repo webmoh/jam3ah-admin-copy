@@ -204,6 +204,77 @@
       [{ acct: A.bank, dr: r3(p3.amount - fee) }, { acct: A.fee, dr: fee }, { acct: A.payzah, cr: p3.amount }]);
   })();
 
+  link({ id: 'PL-109', title: 'Session #3008', customer: 'Student A', purpose: 'Session', amount: 62, status: 'Active', gw: '', method: '', date: '2026-11-30', payout: false, refunded: 0, lec: 3008 });
+  link({ id: 'PL-110', title: 'Session #3005', customer: 'Student E', purpose: 'Session', amount: 17, status: 'Active', gw: '', method: '', date: '2026-11-30', payout: false, refunded: 0, lec: 3005 });
+
+  // ── bundles, grants and the student's hours balance ─────────────────────
+  // A bundle is a name, a number of hours and a price. Paying a class's link
+  // grants the class's bundle to the student; the class then spends its hours.
+  store.bundles = [
+    { id: 1, name: 'Quick support', hours: 2, price: 32, active: true },
+    { id: 2, name: 'Focus', hours: 4, price: 62, active: true },
+    { id: 3, name: 'Progress', hours: 8, price: 120, active: true },
+    { id: 4, name: 'Custom plan', hours: 20, price: 250, active: true }];
+  store.bundle = function (name) {
+    if (!name) return null;
+    var want = String(name).replace(/^Package\s+/i, '').toLowerCase();
+    return store.bundles.filter(function (b) { return b.name.toLowerCase() === want; })[0] || null;
+  };
+  store.poolKey = function (name) {
+    var b = store.bundle(name); if (!b) return 'normal';
+    var n = b.name.toLowerCase();
+    if (n.indexOf('quick') === 0) return 'quick';
+    if (n.indexOf('focus') === 0) return 'focus';
+    if (n.indexOf('progress') === 0) return 'progress';
+    return 'custom';
+  };
+  store.grants = [];   // one per paid bundle link: { id, customer, bundle, hours, price, date, link }
+  store.moves = [];    // what moved the student's hours, in order: the customer card reads this
+  store.grantBundle = function (customer, bundleName, linkId, date) {
+    var b = store.bundle(bundleName); if (!b) return null;
+    var g = { id: 'G-' + (store._grant = (store._grant || 0) + 1), customer: customer, bundle: b.name, hours: b.hours, price: b.price, date: date, link: linkId };
+    store.grants.push(g);
+    store.moves.push({ customer: customer, date: date, what: b.name + ' bundle — ' + Number(b.hours).toFixed(1) + ' h', pool: store.poolKey(b.name), h: b.hours, k: b.price, kind: 'credit', ref: linkId });
+    return g;
+  };
+  store.useHours = function (customer, bundleName, hours, date, ref) {
+    var b = store.bundle(bundleName); if (!b) return null;
+    var per = r3(b.price / b.hours);
+    store.moves.push({ customer: customer, date: date, what: 'Class ' + ref, pool: store.poolKey(b.name), h: -hours, k: -r3(per * hours), kind: 'class', ref: ref });
+  };
+
+  // A class paid by a payment link. The owner's rule (2026-12-26):
+  //   1. one money-in entry in Entries, source Payment link
+  //   2. the class turns Paid
+  //   3. the class's bundle is granted — its hours go to the student's balance
+  //   4. once the class is done, its hours leave the balance
+  //   5. the Student button in Lectures is pressed for you (revenue booked)
+  // A class that is NOT on a bundle is an open question: nothing is guessed here.
+  store.payLink = function (p) {
+    var l = p.lec ? store.lectures.filter(function (x) { return x.n === p.lec; })[0] : null;
+    var res = { entry: null, paid: false, granted: null, used: false, student: null, blocked: null };
+    if (l && !l.bundle) { res.blocked = 'not-on-bundle'; return res; }
+    var up = p.gw === 'Deema' ? A.deema : A.payzah;
+    p.gw = p.gw || 'Payzah'; p.method = p.method || 'KNET'; p.date = TODAY;
+    p.status = 'Paid';
+    p.eCollect = store.post({ type: 'link', ref: p.id, label: 'Payment link ' + p.id }, p.date, 'Link ' + p.id + ' paid (' + p.gw + ')', [{ acct: up, dr: p.amount }, { acct: A.stud, cr: p.amount }]);
+    res.entry = p.eCollect;
+    if (!l) return res;
+    l.pay = 'Paid ' + money(p.amount); l.paidBy = p.id; res.paid = true;
+    res.granted = store.grantBundle(l.student, l.bundle, p.id, p.date);
+    l.grant = res.granted ? res.granted.id : null;
+    if (!l.rec.student && !l.imported && l.price > 0) {
+      var n = r3(l.price * (1 - (l.disc || 0) / 100)), d = r3(l.price - n);
+      l.rec.student = store.post({ type: 'lecture', ref: l.n, label: 'Lectures #' + l.n }, l.date, 'Class #' + l.n + ' revenue (' + l.student + ')',
+        [{ acct: A.stud, dr: n }, { acct: A.disc, dr: d }, { acct: A.rev, cr: l.price }]);
+      l.rec.autoStudent = true;
+      res.student = l.rec.student;
+    }
+    if (l.status === 'Completed') { store.useHours(l.student, l.bundle, l.hours, l.date, l.n); res.used = true; }
+    else l.hoursPending = true;
+    return res;
+  };
+
   // expenses and recurring, employees
   store.recurring = [
     { id: 'R-1', cat: 'Software subscription', name: 'Tool A subscription', amount: 61.79, day: 3, freq: 'Monthly', lastRecorded: '2026-11' },
