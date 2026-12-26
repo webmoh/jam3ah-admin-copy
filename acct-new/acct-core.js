@@ -308,6 +308,17 @@
       l.rec.autoStudent = true;
       did.push('student');
     }
+    // The owner's rule (2026-12-26): the teacher's due is calculated from the
+    // completed classes at his rate, so the Teacher button is pressed at the same
+    // moment the class completes. A teacher with no rate is left unpriced.
+    if (!l.rec.teacher && !l.rec.ignore && l.tamt > 0) {
+      var tb = store.post({ type: 'lecture', ref: l.n, label: 'Lectures #' + l.n }, l.date, 'Class #' + l.n + ' teacher bill (' + l.teacher + ')',
+        [{ acct: A.tcost, dr: l.tamt }, { acct: A.tpay, cr: l.tamt }]);
+      l.rec.teacher = tb;
+      l.autoTeacher = true;
+      store.bills.push({ id: 'B-' + (store._bill++), lec: l.n, tid: l.tid, lesson: 'Class #' + l.n + ' ' + l.student, date: l.date, amount: l.tamt, paid: 0, entry: tb, basis: l.basis, hours: l.hours });
+      did.push('teacher');
+    }
     return did;
   };
 
