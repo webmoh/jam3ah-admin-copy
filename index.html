@@ -7,26 +7,26 @@
     <meta name="robots" content="noindex, nofollow">
     <title>Jam3ah – Admin CRM</title>
     <!-- PWA: installable to the iPhone Home Screen → enables Web Push (iOS 16.4+) -->
-    <link rel="manifest" href="/manifest.json">
+    <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#0A0D1A">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Jam3ah">
-    <link rel="apple-touch-icon" href="/icons/icon-180.png">
-    <link rel="icon" type="image/png" href="/icons/icon-192.png">
+    <link rel="apple-touch-icon" href="icons/icon-180.png">
+    <link rel="icon" type="image/png" href="icons/icon-192.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
         href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=DM+Sans:wght@400;500;600&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="/admin.css">
+    <link rel="stylesheet" href="admin.css">
     <!-- Run 16 F1: sidebar scrolling + collapsible categories. Loaded AFTER
          admin.css so its `.sidebar-nav` rule wins at equal specificity. -->
-    <link rel="stylesheet" href="/nav.css">
+    <link rel="stylesheet" href="nav.css">
     <!-- Run 29: the document overlay (a file link opens INSIDE the panel, under
          our own back control). Loaded on all three web surfaces from here. -->
-    <link rel="stylesheet" href="/docview.css">
+    <link rel="stylesheet" href="docview.css">
     <!-- Run 36 (features B + C): customer tags and per-admin notification
          settings. Both files OBSERVE the DOM admin.js writes (the nav.js /
          docview.js precedent) — admin.js never calls into them, which is what
@@ -34,77 +34,77 @@
          read are: `#custTableBody tr[data-customer-id]`, `#custTagsSlot`,
          `#apptCustTagsSlot`, `#apptDetailTagsSlot` (tags) and the sidebar
          anchor `#navNotify` inside `.sidebar-actions` (notification settings). -->
-    <link rel="stylesheet" href="/tags.css">
-    <link rel="stylesheet" href="/notifprefs.css">
+    <link rel="stylesheet" href="tags.css">
+    <link rel="stylesheet" href="notifprefs.css">
     <!-- Run 54 (U4, executor E4's files): the staff-only "Android app" page — a
          sidebar item + its own modal, DOM-observing like notifprefs (zero admin.js
          edits). -->
-    <link rel="stylesheet" href="/androidapp.css">
-    <link rel="stylesheet" href="/help.css">
+    <link rel="stylesheet" href="androidapp.css">
+    <link rel="stylesheet" href="help.css">
     <!-- Run 41: the in-panel assistant's Ask pane (registers itself into the help
          drawer through JamHelp.registerPane — admin.js never calls into it). -->
-    <link rel="stylesheet" href="/assistant.css">
+    <link rel="stylesheet" href="assistant.css">
     <!-- Run 46: Accounting → Ledger (the double-entry books). ledger.js renders
          everything inside #ledgerRoot; admin.js only calls JamLedger.show() /
          JamLedger.openEntry() (loadAcctSubtab and the /?journal= deep link). -->
-    <link rel="stylesheet" href="/ledger.css">
+    <link rel="stylesheet" href="ledger.css">
     <!-- Run 50: Accounting → Reports (the fifteen financial reports). finreports.js
          renders everything inside #finreportsRoot; admin.js only calls
          JamFinReports.show() from loadAcctSubtab. -->
-    <link rel="stylesheet" href="/finreports.css">
+    <link rel="stylesheet" href="finreports.css">
     <!-- Run 74: Accounting → Promo codes + the customer page's Referral line (promo.js). -->
-    <link rel="stylesheet" href="/promo.css">
+    <link rel="stylesheet" href="promo.css">
     <!-- Run 53: the Class reviews tab. classreviews.js renders everything inside
          #classReviewsRoot; admin.js only calls JamClassReviews.show() /
          .openReview() (switchView, the appointment detail, the /?review= link).
          (Run 53's Meet bot tab, its per-class 🤖 line and booking hint —
          meetbot.js / meetbot.css — left with the bot in Run 62.) -->
-    <link rel="stylesheet" href="/classreviews.css">
+    <link rel="stylesheet" href="classreviews.css">
     <!-- Run 56: the meeting gate in the panel — Messages → Meeting terms (rendered by
          meetterms.js into the empty #meetTermsSection, DOM-observing: admin.js never
          calls into it) and the two class-detail blocks admin.js draws (Join links,
          Meeting terms accepted). -->
-    <link rel="stylesheet" href="/meetterms.css">
+    <link rel="stylesheet" href="meetterms.css">
     <!-- Run 65: the Staff meetings tab. staffmeetings.js renders everything inside
          #staffMeetingsRoot; admin.js only calls JamStaffMeetings.show() / .open()
          (switchView and the /?meeting= link) and lends it JamRoom.openRoomUrl. -->
-    <link rel="stylesheet" href="/staffmeetings.css">
+    <link rel="stylesheet" href="staffmeetings.css">
     <!-- `defer` on purpose: it must run after the sidebar markup is parsed, and
          AFTER the bottom-of-body /admin.js (a classic script executes during
          parsing, deferred scripts only once parsing is done) — so nav.js always
          observes a fully wired panel, never a half-built one. -->
-    <script src="/nav.js" defer></script>
+    <script src="nav.js" defer></script>
     <!-- Same `defer` reasoning as nav.js: both observe a fully wired panel. -->
-    <script src="/tags.js" defer></script>
-    <script src="/notifprefs.js" defer></script>
-    <script src="/androidapp.js" defer></script>
-    <script src="/help.js" defer></script>
+    <script src="tags.js" defer></script>
+    <script src="notifprefs.js" defer></script>
+    <script src="androidapp.js" defer></script>
+    <script src="help.js" defer></script>
     <!-- After help.js (deferred scripts run in document order): it needs JamHelp. -->
-    <script src="/assistant.js" defer></script>
-    <script src="/ledger.js" defer></script>
+    <script src="assistant.js" defer></script>
+    <script src="ledger.js" defer></script>
     <!-- Run 47: Accounting → Settings (gateway fee rates) — same `defer` reasoning. -->
-    <script src="/acctsettings.js" defer></script>
+    <script src="acctsettings.js" defer></script>
     <!-- Run 72: Accounting → Payment methods (the payment-page switches) — same `defer` reasoning. -->
-    <script src="/paylockspanel.js" defer></script>
+    <script src="paylockspanel.js" defer></script>
     <!-- Run 74: Accounting → Promo codes + the customer page's Referral line — same `defer` reasoning. -->
-    <script src="/promo.js" defer></script>
+    <script src="promo.js" defer></script>
     <!-- Run 50: Accounting → Reports — same `defer` reasoning. AFTER ledger.js on
          purpose (deferred scripts run in document order): it adds
          JamLedger.openStatement, the customer page's Statement door, onto the object
          ledger.js has already made — before it, ledger.js would see a JamLedger and
          skip its own set-up. -->
-    <script src="/finreports.js" defer></script>
+    <script src="finreports.js" defer></script>
     <!-- Run 53: Class reviews — same `defer` reasoning. -->
-    <script src="/classreviews.js" defer></script>
+    <script src="classreviews.js" defer></script>
     <!-- Run 56: Messages → Meeting terms — same `defer` reasoning. -->
-    <script src="/meetterms.js" defer></script>
+    <script src="meetterms.js" defer></script>
     <!-- Run 65: Staff meetings — same `defer` reasoning. -->
-    <script src="/staffmeetings.js" defer></script>
+    <script src="staffmeetings.js" defer></script>
     <!-- Run 75: HR → Contracts, the hire window's "Contract for signature" block, a
          contract's window, the send window, the settings window, the teacher
          profile's block and the application's Contract line — same `defer`
          reasoning. admin.js only calls window.HrContracts (styles in admin.css). -->
-    <script src="/hrcontracts.js" defer></script>
+    <script src="hrcontracts.js" defer></script>
     <!-- ═══ Demo data — this copy has no backend ═══════════════════════════════
          Every list on the real platform comes from /api/..., which does not exist
          here, so the sections opened with "Failed to load ...". demo-data.js
@@ -112,25 +112,25 @@
          and amounts) so the pages open with data you can click through. It is
          plain, not deferred, so it is installed before admin.js runs. Delete this
          one line and the copy is a plain frontend shell again. -->
-    <script src="/demo/demo-data.js?v=2"></script>
+    <script src="demo/demo-data.js?v=2"></script>
     <!-- ═══ Accounting redesign (v4.2) — the Accounting section body ═══════════
          Ten tabs, the real chart of accounts, fake data; the source design is kept
          untouched in /accounting-redesign/. acctnew-mount.js is the ONLY seam: it
          renders JamAcctNew inside #view-accounting and hides the legacy sub-tabs,
          so admin.js is not edited and every other section is unchanged. -->
-    <link rel="stylesheet" href="/acct-new/acct-new.css">
-    <link rel="stylesheet" href="/acct-new/acctnew-mount.css">
-    <script src="/acct-new/acct-core.js?v=12" defer></script>
-    <script src="/acct-new/acct-paylinks.js?v=3" defer></script>
-    <script src="/acct-new/acct-lectures.js?v=7" defer></script>
-    <script src="/acct-new/acct-entries.js?v=4" defer></script>
-    <script src="/acct-new/acct-expenses.js?v=3" defer></script>
-    <script src="/acct-new/acct-payable.js?v=3" defer></script>
-    <script src="/acct-new/acct-pricing.js?v=6" defer></script>
-    <script src="/acct-new/acct-settings.js" defer></script>
-    <script src="/acct-new/acct-misc.js?v=4" defer></script>
+    <link rel="stylesheet" href="acct-new/acct-new.css">
+    <link rel="stylesheet" href="acct-new/acctnew-mount.css">
+    <script src="acct-new/acct-core.js?v=12" defer></script>
+    <script src="acct-new/acct-paylinks.js?v=3" defer></script>
+    <script src="acct-new/acct-lectures.js?v=7" defer></script>
+    <script src="acct-new/acct-entries.js?v=4" defer></script>
+    <script src="acct-new/acct-expenses.js?v=3" defer></script>
+    <script src="acct-new/acct-payable.js?v=3" defer></script>
+    <script src="acct-new/acct-pricing.js?v=6" defer></script>
+    <script src="acct-new/acct-settings.js" defer></script>
+    <script src="acct-new/acct-misc.js?v=4" defer></script>
     <!-- LAST: needs every acct-*.js above to have registered its tab. -->
-    <script src="/acct-new/acctnew-mount.js" defer></script>
+    <script src="acct-new/acctnew-mount.js" defer></script>
 </head>
 
 <body>
@@ -647,7 +647,7 @@
                 </div>
                 <div class="header-actions" data-view-actions="teacherdb" style="display:none;">
                     <span class="submission-count" id="tdbCount">0 teachers</span>
-                    <a class="action-btn export-btn" id="tdbExportLink" href="/api/teacher-db/export">⬇ Export Excel</a>
+                    <a class="action-btn export-btn" id="tdbExportLink" href="api/teacher-db/export">⬇ Export Excel</a>
                     <button class="action-btn gdrive-btn" id="tdbImportBtn">⬆ Import Excel</button>
                     <input type="file" id="tdbFileInput" hidden
                         accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
@@ -692,9 +692,9 @@
                      now the SAME page as /instructor/login, so "another account" covers
                      staff and teachers alike. -->
                 <div class="access-card-actions">
-                    <a href="/instructor" class="action-btn gdrive-btn" id="roleDeniedInstructor">Open your instructor
+                    <a href="instructor" class="action-btn gdrive-btn" id="roleDeniedInstructor">Open your instructor
                         portal →</a>
-                    <a href="/login" class="action-btn">Sign in with another account</a>
+                    <a href="login" class="action-btn">Sign in with another account</a>
                 </div>
             </div>
 
@@ -3253,9 +3253,9 @@
                             </div>
                         </div>
                         <div class="im-intro-actions">
-                            <a class="action-btn gdrive-btn" id="importTemplateLink" href="/api/import/template">⬇
+                            <a class="action-btn gdrive-btn" id="importTemplateLink" href="api/import/template">⬇
                                 Download the template</a>
-                            <a class="action-btn" id="importCrmTemplateLink" href="/api/import/template?mode=crm">⬇
+                            <a class="action-btn" id="importCrmTemplateLink" href="api/import/template?mode=crm">⬇
                                 Appointments-only template (no money)</a>
                             <span class="field-hint">Upload the workbook itself (.xlsx) — not a CSV, not a .numbers
                                 file. Up to 10 MB, 5,000 rows.</span>
@@ -7101,17 +7101,17 @@
          head module (staffmeetings, classreviews, meetterms, assistant) read
          window.KwTime for Kuwait wall time. Sync body scripts run before deferred
          ones, so all of them see it. -->
-    <script src="/kwtime.js"></script>
-    <script src="/countries.js"></script>
-    <script src="/charts.js"></script>
-    <script src="/voice.js"></script>
+    <script src="kwtime.js"></script>
+    <script src="countries.js"></script>
+    <script src="charts.js"></script>
+    <script src="voice.js"></script>
     <!-- Run 29. /links.js must be parsed before admin.js RENDERS a chat bubble
          (it reads window.Links there); /docview.js registers one capture-phase
          document listener and is loaded BEFORE admin.js on purpose, so a file
          link still opens in the overlay even if admin.js throws on boot. -->
-    <script src="/links.js"></script>
-    <script src="/docview.js"></script>
-    <script src="/admin.js"></script>
+    <script src="links.js"></script>
+    <script src="docview.js"></script>
+    <script src="admin.js"></script>
 </body>
 
 </html>
