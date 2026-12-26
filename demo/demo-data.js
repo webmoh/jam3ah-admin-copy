@@ -47,7 +47,7 @@
     ];
 
     var CUSTOMERS = [
-        { id: 1, name: 'Student A', phone: '+965 5000 0001', balance_hours: 6.5, balance_kwd: 110.5, total_paid_kwd: 420.0, bundles_count: 2, created_at: '2026-09-02T09:15:00Z' },
+        { id: 1, name: 'Student A', phone: '+965 5000 0001', balance_hours: 5.5, balance_kwd: 67.75, total_paid_kwd: 420.0, bundles_count: 2, created_at: '2026-09-02T09:15:00Z' },
         { id: 2, name: 'Student B', phone: '+965 5000 0002', balance_hours: 2.0, balance_kwd: 34.0, total_paid_kwd: 289.0, bundles_count: 1, created_at: '2026-09-14T17:40:00Z' },
         { id: 3, name: 'Student C', phone: '+965 5000 0003', balance_hours: 0, balance_kwd: 0, total_paid_kwd: 170.0, bundles_count: 1, created_at: '2026-10-01T11:05:00Z' },
         { id: 4, name: 'Student D', phone: '+965 5000 0004', balance_hours: 11.0, balance_kwd: 187.0, total_paid_kwd: 510.0, bundles_count: 3, created_at: '2026-10-19T14:25:00Z' },
@@ -484,6 +484,172 @@
     function start() {
         hideCommissionRow();
         new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
+    }
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+    else start();
+})();
+
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   The student's balance card.
+
+   The panel's own customer window prints "Hours balance" and "Money balance" as
+   two loose rows, and the "Paid with money" line reads as if it were part of the
+   hours left. This block replaces those two rows with one card that adds up:
+
+     - one big number for what is left (hours),
+     - the same number split by the kind of hour (normal / each bundle),
+     - the money beside it: paid, used, left,
+     - the movements underneath, each with its own + / − and the balance after it.
+
+   Every figure on the card is computed from the movement list, so the total and
+   the breakdown can never disagree. The movements are demo data; the arithmetic
+   is the same arithmetic the real panel would use (granted − used).
+   ═══════════════════════════════════════════════════════════════════════════ */
+(function () {
+    'use strict';
+
+    // customer id → the movements that make up his balance
+    var MOVES = {
+        1: [
+            { date: '16 Oct 2026', what: 'Manual credit — 6.0 h',        pool: 'normal', h: 6.0,  k: 90.000,  kind: 'credit' },
+            { date: '19 Oct 2026', what: 'Quick support bundle — 2.0 h', pool: 'quick',  h: 2.0,  k: 32.000,  kind: 'credit' },
+            { date: '22 Oct 2026', what: 'Class #2951',                  pool: 'normal', h: -1.5, k: -21.000, kind: 'class' },
+            { date: '29 Oct 2026', what: 'Class #2963',                  pool: 'normal', h: -2.0, k: -30.000, kind: 'class' },
+            { date: '05 Nov 2026', what: 'Class #2974',                  pool: 'quick',  h: -1.2, k: -19.200, kind: 'class' },
+            { date: '12 Nov 2026', what: 'Class #2986',                  pool: 'normal', h: -2.0, k: -30.000, kind: 'class' },
+            { date: '18 Nov 2026', what: 'Manual credit — 5.0 h',        pool: 'normal', h: 5.0,  k: 75.000,  kind: 'credit' },
+            { date: '20 Nov 2026', what: 'Class #2997',                  pool: 'normal', h: -2.4, k: -36.000, kind: 'class' },
+            { date: '24 Nov 2026', what: 'Focus bundle — 2.0 h',         pool: 'focus',  h: 2.0,  k: 24.500,  kind: 'credit' },
+            { date: '27 Nov 2026', what: 'Class #3010',                  pool: 'quick',  h: -1.2, k: -19.200, kind: 'class' },
+            { date: '03 Dec 2026', what: 'Class #3021',                  pool: 'focus',  h: -2.0, k: -24.500, kind: 'class' },
+            { date: '09 Dec 2026', what: 'Manual credit — 4.0 h',        pool: 'normal', h: 4.0,  k: 60.000,  kind: 'credit' },
+            { date: '10 Dec 2026', what: 'Class #3033',                  pool: 'normal', h: -2.5, k: -57.500, kind: 'class' },
+            { date: '18 Dec 2026', what: 'Class #3044',                  pool: 'normal', h: -1.7, k: -24.350, kind: 'class' },
+            { date: '23 Dec 2026', what: 'Quick support bundle — 3.0 h', pool: 'quick',  h: 3.0,  k: 48.000,  kind: 'credit' }
+        ]
+    };
+    var POOL_LABEL = { normal: 'Normal hours', quick: 'Quick support', focus: 'Focus' };
+
+    function f3(n) { return Number(n).toFixed(3); }
+    function h1(n) { return Number(n).toFixed(1); }
+
+    function summary(moves) {
+        var g = 0, u = 0, paid = 0, spent = 0, pools = {};
+        moves.forEach(function (m) {
+            if (m.h > 0) { g += m.h; paid += m.k; } else { u += -m.h; spent += -m.k; }
+            pools[m.pool] = (pools[m.pool] || 0) + m.h;
+        });
+        return { granted: g, used: u, left: g - u, paid: paid, spent: spent, moneyLeft: paid - spent, pools: pools };
+    }
+
+    function card(customerId, customerName) {
+        var moves = (MOVES[customerId] || []).slice().sort(function (a, b) { return new Date(a.date) - new Date(b.date); });
+        if (!moves.length) return null;
+        var s = summary(moves);
+
+        var el = document.createElement('div');
+        el.className = 'jm-bal-card';
+        el.setAttribute('data-balance-for', String(customerId));
+
+        var poolsHtml = Object.keys(s.pools).map(function (k) {
+            var v = s.pools[k];
+            var pct = s.left > 0 ? Math.max(0, Math.round(v / s.left * 100)) : 0;
+            return '<div class="jm-bal-kv"><span>' + (POOL_LABEL[k] || k) + '</span><b>' + h1(v) + ' h left</b></div>' +
+                '<div class="jm-bal-bar"><i style="width:' + pct + '%"></i></div>';
+        }).join('') +
+            '<div class="jm-bal-kv jm-bal-total"><span>Total</span><b>' + h1(s.left) + ' h left</b></div>';
+
+        var rows = '', hRun = 0, kRun = 0;
+        moves.forEach(function (m) {
+            hRun += m.h; kRun += m.k;
+            rows += '<tr>' +
+                '<td>' + m.date + '</td>' +
+                '<td>' + m.what + ' <span class="jm-bal-tag">' + (POOL_LABEL[m.pool] || m.pool) + '</span></td>' +
+                '<td class="jm-num ' + (m.h > 0 ? 'jm-pos' : 'jm-neg') + '">' + (m.h > 0 ? '+' : '−') + h1(Math.abs(m.h)) + ' h</td>' +
+                '<td class="jm-num ' + (m.k > 0 ? 'jm-pos' : 'jm-neg') + '">' + (m.k > 0 ? '+' : '−') + f3(Math.abs(m.k)) + '</td>' +
+                '<td class="jm-num">' + h1(hRun) + '</td>' +
+                '<td class="jm-num">' + f3(kRun) + '</td></tr>';
+        });
+
+        el.innerHTML =
+            '<div class="jm-bal-head">' +
+                '<div class="jm-bal-big">' + h1(s.left) + ' h<span>left</span></div>' +
+                '<div class="jm-bal-formula">' + h1(s.granted) + ' h granted − ' + h1(s.used) + ' h used = ' + h1(s.left) + ' h left</div>' +
+            '</div>' +
+            '<div class="jm-bal-grid">' +
+                '<div class="jm-bal-box"><h4>Hours left, by kind</h4>' + poolsHtml + '</div>' +
+                '<div class="jm-bal-box"><h4>Money (KWD)</h4>' +
+                    '<div class="jm-bal-kv"><span>Paid</span><b>' + f3(s.paid) + ' KWD</b></div>' +
+                    '<div class="jm-bal-kv"><span>Used</span><b>' + f3(s.spent) + ' KWD</b></div>' +
+                    '<div class="jm-bal-kv jm-bal-total"><span>Left</span><b class="jm-pos">' + f3(s.moneyLeft) + ' KWD</b></div>' +
+                '</div>' +
+            '</div>' +
+            '<div class="jm-bal-box jm-bal-moves"><h4>Movements</h4>' +
+                '<table><thead><tr><th>Date</th><th>Movement</th><th class="jm-num">Hours</th><th class="jm-num">KWD</th><th class="jm-num">Hours left</th><th class="jm-num">KWD left</th></tr></thead>' +
+                '<tbody>' + rows + '</tbody></table>' +
+            '</div>';
+
+        return el;
+    }
+
+    var css = document.createElement('style');
+    css.textContent = [
+        '.jm-bal-card{margin:0 0 18px;padding:16px 18px;border:1px solid rgba(155,163,194,.14);border-radius:12px;background:rgba(16,20,40,.55)}',
+        '.jm-bal-big{font-family:var(--font-display,Outfit),sans-serif;font-size:2.2rem;line-height:1;color:var(--text-primary,#F1F3F9);display:flex;align-items:baseline;gap:8px}',
+        '.jm-bal-big span{font-size:.8rem;color:var(--text-muted,#636D8C);font-family:var(--font-body,inherit)}',
+        '.jm-bal-formula{font-size:.8rem;color:var(--text-muted,#636D8C);margin:6px 0 14px}',
+        '.jm-bal-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:12px}',
+        '@media(max-width:760px){.jm-bal-grid{grid-template-columns:1fr}}',
+        '.jm-bal-box{border:1px solid rgba(155,163,194,.12);border-radius:10px;padding:12px 14px;background:rgba(10,13,26,.35)}',
+        '.jm-bal-box h4{margin:0 0 8px;font-size:.7rem;letter-spacing:.04em;text-transform:uppercase;color:var(--text-muted,#636D8C);font-weight:500}',
+        '.jm-bal-kv{display:flex;justify-content:space-between;gap:10px;font-size:.85rem;padding:5px 0;border-bottom:1px dashed rgba(155,163,194,.12)}',
+        '.jm-bal-kv:last-child{border-bottom:0}',
+        '.jm-bal-kv b{font-variant-numeric:tabular-nums}',
+        '.jm-bal-total{color:var(--text-secondary,#9BA3C2)}',
+        '.jm-bal-bar{height:5px;border-radius:4px;background:rgba(155,163,194,.15);overflow:hidden;margin:2px 0 8px}',
+        '.jm-bal-bar i{display:block;height:100%;background:#7B80D4}',
+        '.jm-bal-moves{margin-top:12px}',
+        '.jm-bal-moves table{width:100%;border-collapse:collapse;font-size:.8rem}',
+        '.jm-bal-moves th{text-align:left;font-weight:500;color:var(--text-muted,#636D8C);font-size:.66rem;text-transform:uppercase;letter-spacing:.04em;padding:6px 6px;border-bottom:1px solid rgba(155,163,194,.12);white-space:nowrap}',
+        '.jm-bal-moves td{padding:6px;border-bottom:1px solid rgba(155,163,194,.07);font-variant-numeric:tabular-nums;white-space:nowrap}',
+        '.jm-num{text-align:right}',
+        '.jm-pos{color:#22C55E}',
+        '.jm-neg{color:#EF4136}',
+        '.jm-bal-tag{font-size:.66rem;padding:1px 6px;border-radius:999px;background:rgba(155,163,194,.15);color:var(--text-secondary,#9BA3C2)}'
+    ].join('\n');
+    document.head.appendChild(css);
+
+    function hideVendorRows(body) {
+        var rows = body.querySelectorAll('.detail-row');
+        for (var i = 0; i < rows.length; i++) {
+            var lab = rows[i].querySelector('.detail-label');
+            if (lab && /^(hours balance|money balance)$/i.test(lab.textContent.trim())) rows[i].style.display = 'none';
+        }
+    }
+
+    function paint() {
+        var modal = document.getElementById('customerDetailModal');
+        if (!modal || !modal.classList.contains('active')) return;
+        var body = document.getElementById('custDetailBody');
+        if (!body) return;
+        var id = modal.dataset.recordId;
+        if (!id) return;
+        hideVendorRows(body);
+        var existing = body.querySelector('.jm-bal-card');
+        if (existing && existing.getAttribute('data-balance-for') === String(id)) return;
+        if (existing) existing.remove();
+        var el = card(id, '');
+        if (el) body.insertBefore(el, body.firstChild);
+    }
+
+    function start() {
+        paint();
+        new MutationObserver(function () {
+            if (window.__jmBalPending) return;
+            window.__jmBalPending = setTimeout(function () { window.__jmBalPending = null; paint(); }, 120);
+        }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'data-record-id'] });
     }
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
