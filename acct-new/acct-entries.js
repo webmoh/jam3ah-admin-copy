@@ -6,6 +6,35 @@
   var J = window.JamAcctNew, S = J.store, U = J.util, h = U.h, money = U.money, r3 = U.r3;
   var TAB = { lecture: 'lectures', link: 'paylinks', refund: 'paylinks', payout: 'paylinks', wamd: 'paylinks', expense: 'expenses', transfer: 'payable', billcancel: 'payable' };
   var q = '', type = 'all', inner = 'journal', draft = null;
+  // The owner (2026-12-26) edits the mapping rows and adds his own: a new operation
+  // with the accounts it posts to. A mapping he added can be renamed or removed;
+  // the ones the panel needs cannot.
+  function addOperation() {
+    var name = h('input', { class: 'an-input wide', id: 'opName', placeholder: 'What is the operation?' });
+    var accts = S.coa.filter(function (c) { return !c.inactive; }).map(function (c) { return c.full; });
+    var dr = h('select', { class: 'an-select', id: 'opDr' }, accts.map(function (a) { return h('option', { value: a, text: a }); }));
+    var cr = h('select', { class: 'an-select', id: 'opCr' }, accts.map(function (a) { return h('option', { value: a, text: a }); }));
+    var err = h('div', { class: 'an-err' });
+    var body = h('div', {}, [h('p', { class: 'an-note', text: 'A new operation with its two accounts. It then appears here like the others, and its accounts can be changed any time.' }),
+      h('div', { class: 'an-field' }, [h('label', { text: 'Operation' }), name]),
+      h('div', { class: 'an-row2' }, [h('div', { class: 'an-field' }, [h('label', { text: 'Debit account' }), dr]), h('div', { class: 'an-field' }, [h('label', { text: 'Credit account' }), cr])]), err]);
+    J.modal('+ Add an operation', body, [{ label: 'Cancel' }, { label: 'Add operation', cls: 'primary', fn: function () {
+      var n = name.value.trim();
+      if (!n) { err.textContent = 'Type what the operation is.'; return false; }
+      var key = 'custom_' + (S._op = (S._op || 0) + 1);
+      S.OPS[key] = { label: n, sides: ['Dr', 'Cr'], names: ['Debit', 'Credit'], custom: true };
+      S.def[key] = [dr.value, cr.value];
+      draft = null;
+      S.log('Default accounts changed', 'Operation added: ' + n, 'Entries');
+      J.toast('Operation added'); S.emit();
+    } }]);
+  }
+  function removeOperation(k) {
+    delete S.OPS[k]; delete S.def[k]; draft = null;
+    S.log('Default accounts changed', 'Operation removed: ' + k, 'Entries');
+    J.toast('Operation removed'); S.emit();
+  }
+
   function defaults(el) {
     if (!draft) { draft = {}; Object.keys(S.def).forEach(function (k) { draft[k] = S.def[k].slice(); }); }
     el.appendChild(h('p', { class: 'an-note', text: 'The main account for every operation. A change applies to NEW entries only; old entries never change. Each booking dialog shows these accounts and lets you change one for that entry only.' }));
@@ -18,10 +47,12 @@
         sel.addEventListener('change', function () { draft[k][i] = sel.value; });
         cell.appendChild(h('div', { class: 'an-btnrow', style: 'margin:3px 0' }, [h('span', { class: 'an-badge ' + (side === 'Dr' ? 'info' : ''), text: side }), h('span', { style: 'min-width:150px', text: op.names[i] }), sel]));
       });
-      tb.appendChild(h('tr', { 'data-op': k }, [h('td', { class: 'an-nowrap', text: op.label }), h('td', {}, [cell])]));
+      tb.appendChild(h('tr', { 'data-op': k }, [h('td', { class: 'an-nowrap' }, [h('div', { text: op.label }), op.custom ? h('span', { class: 'an-badge', text: 'Added' }) : null]), h('td', {}, [cell]),
+        h('td', {}, [op.custom ? h('button', { class: 'an-btn small danger', 'data-act': 'remove-op', text: 'Remove', onclick: function () { removeOperation(k); } }) : null])]));
     });
-    el.appendChild(h('div', { class: 'an-tablewrap' }, [h('table', { class: 'an-table', id: 'anDefaults' }, [h('thead', {}, [h('tr', {}, [h('th', { text: 'Operation' }), h('th', { text: 'Default accounts' })])]), tb])]));
-    el.appendChild(h('div', { class: 'an-btnrow' }, [h('button', { class: 'an-btn primary', id: 'btnSaveDefaults', text: 'Save default accounts', onclick: function () {
+    el.appendChild(h('div', { class: 'an-tablewrap' }, [h('table', { class: 'an-table', id: 'anDefaults' }, [h('thead', {}, [h('tr', {}, [h('th', { text: 'Operation' }), h('th', { text: 'Default accounts' }), h('th', { text: '' })])]), tb])]));
+    el.appendChild(h('div', { class: 'an-btnrow' }, [h('button', { class: 'an-btn primary', id: 'btnAddOperation', text: '+ Add an operation', onclick: addOperation }),
+      h('button', { class: 'an-btn primary', id: 'btnSaveDefaults', text: 'Save default accounts', onclick: function () {
       Object.keys(draft).forEach(function (k) { S.def[k] = draft[k].slice(); }); draft = null; S.log('Default accounts changed', 'Applies to new entries only', 'Entries'); J.toast('Saved. New entries use these accounts.'); S.emit(); } }),
       h('button', { class: 'an-btn', text: 'Discard changes', onclick: function () { draft = null; S.emit(); } })]));
   }
