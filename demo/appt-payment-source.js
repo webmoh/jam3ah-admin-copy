@@ -134,6 +134,8 @@
  s.bundle = parts[1] || '';
  var hr = host.querySelector('[data-hours="' + s.idx + '"]');
  if (hr) hr.style.display = s.bundle === '__single' ? '' : 'none';
+ var hl = host.querySelector('[data-hourslbl="' + s.idx + '"]');
+ if (hl) hl.style.display = s.bundle === '__single' ? '' : 'none';
  paintAmt(host, s);
  setMsg(host);
  lock(host);
@@ -180,13 +182,16 @@
  var lbl = document.createElement('span'); lbl.className = 'jm-ps-lbl'; lbl.textContent = 'How paid';
  var sel = srcOptions(host, s);
  l2.appendChild(lbl); l2.appendChild(sel);
+ var hLbl = document.createElement('span'); hLbl.className = 'jm-ps-lbl'; hLbl.textContent = 'Hours';
+ hLbl.setAttribute('data-hourslbl', String(s.idx));
+ hLbl.style.display = s.bundle === '__single' ? '' : 'none';
  var hr = document.createElement('input');
  hr.type = 'number'; hr.step = '0.5'; hr.min = '0.5'; hr.value = s.hours || 1;
  hr.setAttribute('data-hours', String(s.idx));
  hr.title = 'Hours on the link';
  hr.style.display = s.bundle === '__single' ? '' : 'none';
  hr.addEventListener('input', function () { s.hours = parseFloat(hr.value) || 1; paintAmt(host, s); });
- l2.appendChild(hr);
+ l2.appendChild(hLbl); l2.appendChild(hr);
  var amt = document.createElement('span'); amt.className = 'jm-ps-amt'; amt.setAttribute('data-amt', String(s.idx));
  l2.appendChild(amt);
 
