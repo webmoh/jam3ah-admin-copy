@@ -108,6 +108,20 @@
     var p = store.pricing.bySize ? (store.pricing.groups[g - 1] || store.pricing.groups[0]) : store.pricing.groups[0];
     return r3(p.first + Math.max(0, hours - 1) * p.add);
   };
+  // Owner (2026-12-26): a class on a bundle is priced from the bundle, not from the
+  // 17/15 single-hour figures — the bundle's price ÷ its hours × the class hours
+  // (Focus 62 ÷ 4 = 15.500/h, so a 2 h class is 31.000). 17/15 stays for the
+  // classes that are not on a bundle.
+  store.bundlePrice = function (bundleName, hours) {
+    var b = store.bundle(bundleName);
+    if (!b || !(b.hours > 0)) return null;
+    return r3((b.price / b.hours) * Math.max(0, Number(hours) || 0));
+  };
+  store.priceFor = function (l) {
+    if (!l) return 0;
+    var bp = l.bundle ? store.bundlePrice(l.bundle, l.hours) : null;
+    return bp != null ? bp : store.classPrice(l.g, l.hours);
+  };
   // What this teacher is paid for one hour of a class, and where that number comes
   // from: his own rate — the single hourly rate, or the bundle's rate when the class
   // is on a bundle and he is paid by bundle. The teacher's bill in Lectures and his
@@ -406,7 +420,7 @@
   var done = lec(3000, { student: 'Student H', teacher: 'Teacher Two', tid: 't2', date: '2026-11-22', time: '19:00', g: 1, hours: 1, status: 'Completed', pay: 'Paid 17.000', disc: 0 });
   lec(3008, { student: 'Student A', teacher: 'Teacher Four', tid: 't4', date: '2026-12-02', time: '17:30', g: 1, hours: 2, bundle: 'Package Focus', status: 'Completed', pay: 'Unpaid', disc: 0 });
   store.lectures.forEach(function (l) {
-    l.price = store.classPrice(l.g, l.hours);
+    l.price = store.priceFor(l);
     var b = store.teacherBasis(l.tid, l.hours, l.bundle);
     l.tamt = b.rate == null ? null : r3(b.rate * l.hours);
     l.basis = b.text;
@@ -552,7 +566,7 @@
     l.students = (o.students && o.students.length) ? o.students.map(function (s) {
       return { name: s.name, price: r3(s.price), disc: +s.disc || 0, discType: s.discType || '%', entry: null };
     }) : null;
-    var priceEach = o.price != null ? o.price : store.classPrice(o.g, o.hours);
+    var priceEach = o.price != null ? o.price : (o.bundle ? (store.bundlePrice(o.bundle, o.hours) || store.classPrice(o.g, o.hours)) : store.classPrice(o.g, o.hours));
     l.price = l.students ? r3(l.students.reduce(function (t, s) { return t + r3(s.price); }, 0)) : priceEach;
     var b = store.teacherBasis(l.tid, l.hours, l.bundle);
     l.tamt = b.rate == null ? null : r3(b.rate * l.hours);
