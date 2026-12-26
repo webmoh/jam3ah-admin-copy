@@ -195,7 +195,7 @@
         var host = el('div', { class: 'jm-ca', id: 'jmClassActions' });
         host.appendChild(el('h5', { text: 'Class in Accounting' }));
         var line = el('div', { class: 'jm-ca-line' });
-        line.appendChild(document.createTextNode('#' + l.n + ' · ' + l.student + ' · ' + l.date + ' ' + l.time + ' · ' + l.hours + ' h'));
+        line.appendChild(document.createTextNode('#' + l.n + ' · ' + l.student + ' · ' + l.hours + ' h'));
         line.appendChild(badge(l.noShow ? 'No-show' : l.status, l.status === 'Completed' ? 'ok' : (l.status === 'Cancelled' ? 'bad' : 'sched')));
         if (l.cancelMoney) line.appendChild(badge(LABEL[l.cancelMoney] + (l.cancelMoney !== 'hours' ? ' ' + money(l.cancelAmount != null ? l.cancelAmount : s.paidAmountOf(l)) : ''), 'bad'));
         if (l.extraMin) line.appendChild(badge('+' + l.extraMin + ' min' + (l.extraCharge > 0 ? ' · ' + money(l.extraCharge) : ''), 'sched'));
@@ -221,8 +221,9 @@
         var body = document.getElementById('apptDetailBody');
         if (!body) return;
         [].forEach.call(body.querySelectorAll('button'), function (b) {
+            if (b.closest('#jmClassActions')) return;
             var t = (b.textContent || '').trim().toLowerCase();
-            if (/extra time|cancel appointment|mark no-show|no-show/.test(t) && b.id !== 'jmCaNever') b.classList.add('jm-ca-hidden');
+            if (/extra time|cancel appointment|mark no-show|no-show/.test(t)) b.classList.add('jm-ca-hidden');
         });
     }
 
