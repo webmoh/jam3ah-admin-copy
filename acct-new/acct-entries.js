@@ -76,10 +76,7 @@
         h('span', { class: 'an-badge ' + (op.auto ? '' : 'info'), text: op.auto ? 'Automatic' : 'Yours', style: 'margin-left:6px' })]);
       if (!op.auto) {
         nameCell.appendChild(h('button', { class: 'an-btn small', text: 'Book', style: 'margin-left:8px', onclick: function () { bookCustom(k); } }));
-        nameCell.appendChild(h('button', { class: 'an-btn small danger', text: 'Delete', style: 'margin-left:4px', onclick: function () {
-          if (!window.confirm('Delete "' + op.label + '"? Its lines go with it.')) return;
-          S.removeCustomOp(k); draft = null; J.toast('Operation deleted'); S.emit();
-        } }));
+        nameCell.appendChild(h('button', { class: 'an-btn small danger', text: 'Delete', style: 'margin-left:4px', onclick: function () { deleteOpModal(k); } }));
       }
       tb.appendChild(h('tr', { 'data-op': k }, [nameCell, h('td', {}, [cell])]));
     });
@@ -121,6 +118,14 @@
       if (sides.indexOf('Dr') < 0 || sides.indexOf('Cr') < 0) { J.toast('An entry needs at least one Dr and one Cr'); return false; }
       S.addCustomOp(label.value.trim(), sides, names, accts);
       draft = null; J.toast('Operation added'); S.emit();
+    } }]);
+  }
+
+  function deleteOpModal(k) {
+    var op = S.OPS[k];
+    var body = h('div', {}, [h('p', { class: 'an-note', text: 'Delete "' + op.label + '" and its ' + op.sides.length + ' lines? Entries already booked with it stay in the journal.' })]);
+    J.modal('Delete operation', body, [{ label: 'Cancel' }, { label: 'Delete', cls: 'primary', fn: function () {
+      S.removeCustomOp(k); draft = null; J.toast('Operation deleted'); S.emit();
     } }]);
   }
 
