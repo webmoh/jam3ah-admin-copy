@@ -371,7 +371,11 @@
       pay: 'Unpaid', disc: 0, bundle: o.bundle || null, source: o.source,
       rec: { teacher: null, student: null, ignore: false }
     };
-    l.price = o.price != null ? o.price : store.classPrice(o.g, o.hours);
+    l.students = (o.students && o.students.length) ? o.students.map(function (s) {
+      return { name: s.name, price: r3(s.price), disc: +s.disc || 0, discType: s.discType || '%', entry: null };
+    }) : null;
+    var priceEach = o.price != null ? o.price : store.classPrice(o.g, o.hours);
+    l.price = l.students ? r3(l.students.reduce(function (t, s) { return t + r3(s.price); }, 0)) : priceEach;
     var b = store.teacherBasis(l.tid, l.hours, l.bundle);
     l.tamt = b.rate == null ? null : r3(b.rate * l.hours);
     l.basis = b.text;
@@ -391,6 +395,18 @@
   // leaves the student's balance and the Student button is pressed for it — the
   // revenue entry is written. Both hang off the status, not off the button, so any
   // path that completes a class does both.
+  // A class can hold more than one student. Each student is charged on his own:
+  // his own price, his own discount and his own revenue entry (owner 2026-12-26).
+  store.studentsOf = function (l) {
+    if (l.students && l.students.length) return l.students;
+    return [{ name: l.student, price: l.price, disc: l.disc || 0, discType: '%', entry: l.rec ? l.rec.student : null }];
+  };
+  store.chargeFor = function (s) {
+    var p = r3(s.price || 0), v = +s.disc || 0;
+    var off = s.discType === 'KWD' ? Math.min(v, p) : r3(p * v / 100);
+    return { gross: p, off: r3(off), net: r3(p - off) };
+  };
+
   store.settleCompleted = function (l) {
     if (!l || l.status !== 'Completed' || l.imported) return [];
     var did = [];
@@ -400,12 +416,19 @@
       l.hoursPending = false;
       did.push('hours');
     }
-    if (!l.rec.student && l.price > 0 && !l.rec.ignore) {
-      var n = r3(l.price * (1 - (l.disc || 0) / 100)), d = r3(l.price - n);
-      l.rec.student = store.post({ type: 'lecture', ref: l.n, label: 'Lectures #' + l.n }, l.date, 'Class #' + l.n + ' revenue (' + l.student + ')',
-        [{ acct: A.stud, dr: n }, { acct: A.disc, dr: d }, { acct: A.rev, cr: l.price }]);
-      l.rec.autoStudent = true;
-      did.push('student');
+    if (!l.rec.ignore) {
+      var rows = store.studentsOf(l), posted = 0;
+      rows.forEach(function (s, i) {
+        if (s.entry) return;
+        var c = store.chargeFor(s);
+        if (c.gross <= 0) return;
+        s.entry = store.post({ type: 'lecture', ref: l.n, label: 'Lectures #' + l.n }, l.date, 'Class #' + l.n + ' revenue — ' + s.name,
+          [{ acct: A.stud, dr: c.net }, { acct: A.disc, dr: c.off }, { acct: A.rev, cr: c.gross }]);
+        if (i === 0) l.rec.student = s.entry;
+        posted++;
+      });
+      l.rec.students = rows.map(function (s) { return s.entry; });
+      if (posted) { l.rec.autoStudent = true; did.push('student'); }
     }
     // The owner's rule (2026-12-26): the teacher's due is calculated from the
     // completed classes at his rate, so the Teacher button is pressed at the same
