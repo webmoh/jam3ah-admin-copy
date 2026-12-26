@@ -754,7 +754,7 @@
 (function () {
     if (document.querySelector('script[src="/demo/appt-payment-source.js"]')) return;
     var t = document.createElement('script');
-    t.src = 'demo/appt-payment-source.js?v=2';
+    t.src = 'demo/appt-payment-source.js?v=3';
     document.head.appendChild(t);
 })();
 
