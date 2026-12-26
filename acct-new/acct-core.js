@@ -287,7 +287,7 @@
   };
 
   // The owner's rule (2026-12-26): the moment a class becomes Completed, its hour
-  // leaves the student's balance and the Student button is pressed for it - the
+  // leaves the student's balance and the Student button is pressed for it — the
   // revenue entry is written. Both hang off the status, not off the button, so any
   // path that completes a class does both.
   store.settleCompleted = function (l) {
@@ -353,7 +353,7 @@
     p.eCollect = store.post({ type: 'link', ref: p.id, label: 'Payment link ' + p.id }, p.date, 'Link ' + p.id + ' paid (' + p.gw + ')', [{ acct: up, dr: p.amount }, { acct: A.stud, cr: p.amount }]);
     res.entry = p.eCollect;
     if (!l) return res;
-    l.pay = 'Paid ' + money(p.amount); l.paidBy = p.id; res.paid = true;
+    l.pay = 'Paid ' + money(p.amount); l.paidBy = p.id; l.paidAmount = p.amount; res.paid = true;
     res.granted = store.grantBundle(l.student, l.bundle, p.id, p.date);
     l.grant = res.granted ? res.granted.id : null;
     if (!l.rec.student && !l.imported && l.price > 0) {
@@ -366,6 +366,111 @@
     if (l.status === 'Completed') { store.settleCompleted(l); res.used = !!l.hoursUsed; }
     else l.hoursPending = true;
     return res;
+  };
+
+  // ── a class that does not happen ───────────────────────────────────────────
+  // Manual p.226 (Cancelled class money) and p.135 (no-show): a cancelled class
+  // uses no hours and pays no teacher, and a no-show IS a cancelled class that
+  // notified nobody. When the class was paid, the money is settled with one of
+  // four answers: give credit hours, keep as money credit, refund, or nothing
+  // (Jam3ah keeps the money).
+  store.paidAmountOf = function (l) {
+    if (!l) return 0;
+    if (l.paidAmount != null) return r3(l.paidAmount);
+    var m = /Paid\s+([\d.,]+)/.exec(l.pay || '');
+    return m ? r3(parseFloat(m[1].replace(/,/g, ''))) : 0;
+  };
+
+  store.voidGrant = function (id, why) {
+    var g = store.grants.filter(function (x) { return x.id === id; })[0];
+    if (!g || g.voided) return null;
+    g.voided = why;
+    store.moves.push({ customer: g.customer, date: TODAY, what: g.bundle + ' bundle voided — ' + why, pool: store.poolKey(g.bundle), h: -g.hours, k: -g.price, kind: 'void', ref: g.id });
+    return g;
+  };
+  store.restoreGrant = function (id) {
+    var g = store.grants.filter(function (x) { return x.id === id; })[0];
+    if (!g || !g.voided) return null;
+    var why = g.voided; g.voided = null;
+    store.moves.push({ customer: g.customer, date: TODAY, what: g.bundle + ' bundle restored', pool: store.poolKey(g.bundle), h: g.hours, k: g.price, kind: 'credit', ref: g.id });
+    return g;
+  };
+
+  store.cancelClass = function (n, opts) {
+    opts = opts || {};
+    var l = store.lectures.filter(function (x) { return x.n === n; })[0];
+    if (!l || l.status === 'Cancelled' || l.imported) return null;
+    // Nothing is booked on a class that did not happen.
+    if (l.rec.student) { store.remove(l.rec.student, 'Class #' + n + ' cancelled'); l.rec.student = null; l.rec.autoStudent = false; }
+    if (l.rec.teacher) {
+      var b = store.bills.filter(function (x) { return x.lec === n; })[0];
+      if (b && b.paid > 0) return { blocked: 'teacher-paid' };
+      if (b) { if (b.eCancel) store.remove(b.eCancel, 'Class #' + n + ' cancelled'); store.bills.splice(store.bills.indexOf(b), 1); }
+      store.remove(l.rec.teacher, 'Class #' + n + ' cancelled'); l.rec.teacher = null;
+    }
+    // Manual p.226: the teacher is not paid for a cancelled class — except when the
+    // student cancelled after paying, Jam3ah's rule then pays him. A no-show never pays.
+    if (opts.payTeacher && !opts.noShow && l.tamt > 0 && !l.rec.teacher) {
+      var tid = store.post({ type: 'lecture', ref: n, label: 'Lectures #' + n }, l.date, 'Class #' + n + ' teacher bill (' + l.teacher + ')',
+        [{ acct: A.tcost, dr: l.tamt }, { acct: A.tpay, cr: l.tamt }]);
+      l.rec.teacher = tid;
+      store.bills.push({ id: 'B-' + (store._bill++), lec: n, tid: l.tid, lesson: 'Class #' + n + ' ' + l.student, date: l.date, amount: l.tamt, paid: 0, entry: tid, basis: l.basis, hours: l.hours, cancelled: true });
+      l.cancelPaidTeacher = true;
+    }
+    l.status = 'Cancelled'; l._seen = 'Cancelled';
+    l.noShow = !!opts.noShow;
+    l.cancelWhy = opts.noShow ? 'No-show' : 'Cancelled';
+    l.cancelAt = TODAY;
+    l.hoursPending = false;
+    store.log(l.cancelWhy, 'Class #' + n, 'Lectures #' + n);
+    return l;
+  };
+
+  // Where the money of a cancelled, already-paid class goes.
+  store.settleCancelled = function (l, choice) {
+    if (!l || l.status !== 'Cancelled' || l.cancelMoney) return null;
+    var paid = store.paidAmountOf(l);
+    var res = { choice: choice, entry: null, voided: null, granted: null };
+    if (choice === 'hours') {
+      // The money becomes hours: keep the hours the link granted, or grant them now.
+      if (l.grant) { var g = store.grants.filter(function (x) { return x.id === l.grant; })[0]; if (g && g.voided) store.restoreGrant(l.grant); }
+      else {
+        var bn = l.bundle || (store.bundles.filter(function (x) { return x.active !== false; })[0] || {}).name;
+        if (bn) { var ng = store.grantBundle(l.student, bn, 'cancel-' + l.n, TODAY); l.grant = ng ? ng.id : null; res.granted = ng; }
+      }
+    } else {
+      // Any other answer: the hours the link granted go with the money.
+      if (l.grant) res.voided = store.voidGrant(l.grant, 'Class #' + l.n + ' cancelled');
+      if (choice === 'refund') {
+        res.entry = store.post({ type: 'lecture', ref: l.n, label: 'Lectures #' + l.n }, TODAY, 'Class #' + l.n + ' cancelled — refund (' + l.student + ')',
+          [{ acct: A.stud, dr: paid }, { acct: A.refrev, cr: paid }]);
+      } else if (choice === 'keep') {
+        res.entry = store.post({ type: 'lecture', ref: l.n, label: 'Lectures #' + l.n }, TODAY, 'Class #' + l.n + ' cancelled — money kept (' + l.student + ')',
+          [{ acct: A.stud, dr: paid }, { acct: A.rev, cr: paid }]);
+      }
+      // 'credit' writes nothing: the money stays on the student's account.
+    }
+    l.cancelMoney = choice;
+    l.cancelEntry = res.entry;
+    l.cancelVoidedGrant = res.voided ? l.grant : null;
+    return res;
+  };
+
+  store.undoCancel = function (n) {
+    var l = store.lectures.filter(function (x) { return x.n === n; })[0];
+    if (!l || l.status !== 'Cancelled') return null;
+    if (l.cancelEntry) { store.remove(l.cancelEntry, 'Cancel undone on class #' + n); l.cancelEntry = null; }
+    if (l.cancelVoidedGrant) { store.restoreGrant(l.cancelVoidedGrant); l.cancelVoidedGrant = null; }
+    if (l.cancelPaidTeacher) {
+      var b = store.bills.filter(function (x) { return x.lec === n; })[0];
+      if (b) { if (b.eCancel) store.remove(b.eCancel, 'Cancel undone on class #' + n); store.bills.splice(store.bills.indexOf(b), 1); }
+      if (l.rec.teacher) { store.remove(l.rec.teacher, 'Cancel undone on class #' + n); l.rec.teacher = null; }
+      l.cancelPaidTeacher = false;
+    }
+    if (l.cancelMoney === 'hours' && l.grant && l.grant.indexOf('cancel-') === 0) { store.voidGrant(l.grant, 'Cancel undone on class #' + n); l.grant = null; }
+    l.status = 'Scheduled'; l._seen = 'Scheduled'; l.noShow = false; l.cancelMoney = null; l.cancelWhy = null; l.cancelAt = null;
+    store.log('Cancel undone', 'Class #' + n, 'Lectures #' + n);
+    return l;
   };
 
   // expenses and recurring, employees
