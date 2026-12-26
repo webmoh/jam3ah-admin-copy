@@ -422,12 +422,18 @@
     }
     // Manual p.226: the teacher is not paid for a cancelled class — except when the
     // student cancelled after paying, Jam3ah's rule then pays him. A no-show never pays.
-    if (opts.payTeacher && !opts.noShow && l.tamt > 0 && !l.rec.teacher) {
-      var tid = store.post({ type: 'lecture', ref: n, label: 'Lectures #' + n }, l.date, 'Class #' + n + ' teacher bill (' + l.teacher + ')',
-        [{ acct: A.tcost, dr: l.tamt }, { acct: A.tpay, cr: l.tamt }]);
-      l.rec.teacher = tid;
-      store.bills.push({ id: 'B-' + (store._bill++), lec: n, tid: l.tid, lesson: 'Class #' + n + ' ' + l.student, date: l.date, amount: l.tamt, paid: 0, entry: tid, basis: l.basis, hours: l.hours, cancelled: true });
-      l.cancelPaidTeacher = true;
+    if (opts.payTeacher && !opts.noShow && !l.rec.teacher) {
+      // The amount is often an agreed figure with the teacher, so it is typed by
+      // hand; it defaults to the class's own teacher amount.
+      var tAmt = (opts.teacherAmount != null && opts.teacherAmount >= 0) ? r3(opts.teacherAmount) : r3(l.tamt || 0);
+      if (tAmt > 0) {
+        var tid = store.post({ type: 'lecture', ref: n, label: 'Lectures #' + n }, l.date, 'Class #' + n + ' teacher bill (' + l.teacher + ')',
+          [{ acct: A.tcost, dr: tAmt }, { acct: A.tpay, cr: tAmt }]);
+        l.rec.teacher = tid;
+        l.cancelTeacherAmount = tAmt;
+        l.cancelPaidTeacher = true;
+        store.bills.push({ id: 'B-' + (store._bill++), lec: n, tid: l.tid, lesson: 'Class #' + n + ' ' + l.student, date: l.date, amount: tAmt, paid: 0, entry: tid, basis: l.basis, hours: l.hours, cancelled: true });
+      }
     }
     l.status = 'Cancelled'; l._seen = 'Cancelled';
     l.noShow = !!opts.noShow;
@@ -439,9 +445,12 @@
   };
 
   // Where the money of a cancelled, already-paid class goes.
-  store.settleCancelled = function (l, choice) {
+  store.settleCancelled = function (l, choice, amount) {
     if (!l || l.status !== 'Cancelled' || l.cancelMoney) return null;
     var paid = store.paidAmountOf(l);
+    // The owner (2026-12-26): the refund amount is typed by hand — a class is often
+    // refunded in part, depending on why it was cancelled.
+    var give = (amount != null && amount >= 0) ? r3(amount) : paid;
     var res = { choice: choice, entry: null, voided: null, granted: null };
     if (choice === 'hours') {
       // The money becomes hours: keep the hours the link granted, or grant them now.
@@ -454,8 +463,8 @@
       // Any other answer: the hours the link granted go with the money.
       if (l.grant) res.voided = store.voidGrant(l.grant, 'Class #' + l.n + ' cancelled');
       if (choice === 'refund') {
-        res.entry = store.post({ type: 'lecture', ref: l.n, label: 'Lectures #' + l.n }, TODAY, 'Class #' + l.n + ' cancelled — refund (' + l.student + ')',
-          [{ acct: A.stud, dr: paid }, { acct: A.refrev, cr: paid }]);
+        res.entry = store.post({ type: 'lecture', ref: l.n, label: 'Lectures #' + l.n }, TODAY, 'Class #' + l.n + ' cancelled — refund ' + money(give) + ' (' + l.student + ')' + (give < paid ? ' of ' + money(paid) : ''),
+          [{ acct: A.stud, dr: give }, { acct: A.refrev, cr: give }]);
       } else if (choice === 'keep') {
         res.entry = store.post({ type: 'lecture', ref: l.n, label: 'Lectures #' + l.n }, TODAY, 'Class #' + l.n + ' cancelled — money kept (' + l.student + ')',
           [{ acct: A.stud, dr: paid }, { acct: A.rev, cr: paid }]);
@@ -463,6 +472,7 @@
       // 'credit' writes nothing: the money stays on the student's account.
     }
     l.cancelMoney = choice;
+    l.cancelAmount = give;
     l.cancelEntry = res.entry;
     l.cancelVoidedGrant = res.voided ? l.grant : null;
     return res;
