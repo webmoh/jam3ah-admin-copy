@@ -66,7 +66,7 @@
     td(l.date + ' ' + l.time, 'an-nowrap');
     td(l.g + (l.g === 1 ? ' student' : ' students') + ', ' + l.hours + ' h', 'an-nowrap');
     td(h('span', { class: 'an-badge' + (l.status === 'Completed' ? ' ok' : l.status === 'Cancelled' ? ' bad' : ' info'), text: l.status }));
-    td(l.pay, 'an-nowrap');
+    td(h('span', { class: 'an-nowrap' }, [l.pay, l.paidBy ? h('span', { class: 'an-badge ok', style: 'margin-left:6px', title: 'Paid by payment link ' + l.paidBy, text: 'by link' }) : null]), 'an-nowrap');
     if (l.imported) {
       tr.appendChild(h('td', { colspan: 6, class: 'an-nowrap' }, [h('span', { class: 'an-badge', text: 'CRM-imported, no money: no actions' })]));
       return tr;
@@ -80,11 +80,12 @@
     acts.appendChild(h('button', { class: 'an-btn small', 'data-act': 'teacher', disabled: !ok || !!rec.teacher || rec.ignore, text: rec.teacher ? 'Teacher ✓' : 'Teacher', onclick: function () { pressTeacher(l); } }));
     if (rec.teacher) acts.appendChild(h('button', { class: 'an-btn small danger', 'data-act': 'undo-teacher', text: 'Undo', onclick: function () { undo(l, 'teacher'); } }));
     acts.appendChild(h('button', { class: 'an-btn small', 'data-act': 'student', disabled: !ok || !!rec.student || rec.ignore, text: rec.student ? 'Student ✓' : 'Student', onclick: function () { pressStudent(l); } }));
+    if (rec.autoStudent) acts.appendChild(h('span', { class: 'an-hint', style: 'font-size:.7rem;align-self:center', text: 'pressed by the link' }));
     if (rec.student) acts.appendChild(h('button', { class: 'an-btn small danger', 'data-act': 'undo-student', text: 'Undo', onclick: function () { undo(l, 'student'); } }));
     acts.appendChild(h('button', { class: 'an-btn small', 'data-act': 'ignore', disabled: !!(rec.teacher || rec.student) || rec.ignore, text: rec.ignore ? 'Ignored' : 'Ignore', onclick: function () { rec.ignore = true; S.log('Ignore', 'Class #' + l.n, 'Lectures #' + l.n); S.emit(); } }));
     if (rec.ignore) acts.appendChild(h('button', { class: 'an-btn small danger', 'data-act': 'undo-ignore', text: 'Undo', onclick: function () { undo(l, 'ignore'); } }));
     td(acts);
-    td(status(l) );
+    td(h('span', {}, [status(l), l.hoursPending ? h('span', { class: 'an-badge info', style: 'margin-left:4px', title: 'The link granted the bundle; the class hours leave the balance when the class is done', text: 'hours wait for the class' }) : null]));
     tr.lastChild.appendChild(document.createTextNode(' '));
     if (any) tr.lastChild.appendChild(h('span', { class: 'an-badge info an-lock', title: 'Locked in Appointments while anything is recorded here', text: 'locked in Appointments' }));
     return tr;
@@ -109,7 +110,7 @@
     rows.forEach(function (l) { tb.appendChild(row(l)); });
     el.appendChild(h('div', { class: 'an-tablewrap' }, [h('table', { class: 'an-table', id: 'anLectures' }, [
       h('thead', {}, [h('tr', {}, heads.map(function (t, i) { return h('th', { class: i >= 7 && i <= 10 ? 'an-num' : '', text: t }); }))]), tb])]));
-    el.appendChild(h('p', { class: 'an-note', text: 'Revenue is booked at the class price. The discount is its own line (Sales discounts). The teacher is paid in full. Teacher and Student buttons work on completed classes; Ignore also works on scheduled and cancelled ones. (Assumption: you only book a class after it is completed.)' }));
+    el.appendChild(h('p', { class: 'an-note', text: 'Revenue is booked at the class price. The discount is its own line (Sales discounts). The teacher is paid in full. Teacher and Student buttons work on completed classes; Ignore also works on scheduled and cancelled ones. (Assumption: you only book a class after it is completed.) A class paid by its payment link shows Paid with a “by link” badge, and its Student button is already pressed.' }));
   }
   J.register('lectures', { label: 'Lectures', tag: 'NEW', render: render });
 })();
