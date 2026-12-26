@@ -120,6 +120,64 @@
 
   var MONEY_LABEL = { hours: 'hours instead', credit: 'money credit', refund: 'refunded', keep: 'kept by Jam3ah' };
 
+  // ── extra time on a class ───────────────────────────────────────────────────
+  // Manual pp. 203-207: minutes on top of the booked length, charged at the prices
+  // stored when the class was booked, paid in cash with proof, by Deema, by Wamd,
+  // by a payment link, or not charged at all (the student's hours pay for it).
+  function extraModal(l) {
+    var def = S.extraCharge(l, 30);
+    var mode = def > 0 ? 'cash' : 'bundle';
+    var box = h('div', {}, [
+      h('p', { class: 'an-note', text: 'Minutes on top of the booked length (' + l.hours + ' h). The charge is priced from the prices stored when the class was booked.' }),
+      h('div', { class: 'an-row2' }, [
+        h('label', {}, [h('span', { text: 'Extra minutes' }), h('input', { class: 'an-input', type: 'number', min: '5', step: '5', value: '30', id: 'xtMin' })]),
+        h('label', {}, [h('span', { text: 'Charge (KWD)' }), h('input', { class: 'an-input', type: 'number', min: '0', step: '0.001', value: String(def), id: 'xtAmt' })])
+      ])
+    ]);
+    var how = h('select', { class: 'an-select', id: 'xtHow' }, [
+      h('option', { value: 'bundle', text: 'No charge (bundle) — the student\u2019s hours pay for it' }),
+      h('option', { value: 'cash', text: 'Collected now (proof)' }),
+      h('option', { value: 'deema', text: 'Paid by Deema' }),
+      h('option', { value: 'wamd', text: 'Paid by Wamd' }),
+      h('option', { value: 'link', text: 'Send a payment link' })
+    ]);
+    how.value = mode;
+    box.appendChild(h('label', { class: 'an-field' }, [h('span', { text: 'How is it paid?' }), how]));
+    var extra = h('div', {});
+    var into = h('select', { class: 'an-select', id: 'xtInto' }, [h('option', { value: 'Cash', text: 'Cash' }), h('option', { value: 'Bank', text: 'Bank' })]);
+    var proof = h('input', { class: 'an-input', id: 'xtProof', placeholder: 'receipt.pdf' });
+    var ref = h('input', { class: 'an-input', id: 'xtRef', placeholder: '' });
+    extra.appendChild(h('div', { class: 'an-row2', id: 'xtIntoRow' }, [h('label', {}, [h('span', { text: 'Received into' }), into]), h('label', {}, [h('span', { text: 'Payment proof (file name)' }), proof])]));
+    extra.appendChild(h('label', { class: 'an-field', id: 'xtRefRow' }, [h('span', { id: 'xtRefLabel', text: 'Deema order number' }), ref]));
+    box.appendChild(extra);
+    function paint() {
+      var m = how.value;
+      var showMoney = m !== 'bundle';
+      document.getElementById('xtAmt').disabled = !showMoney;
+      document.getElementById('xtIntoRow').style.display = (m === 'cash') ? '' : 'none';
+      document.getElementById('xtRefRow').style.display = (m === 'deema' || m === 'wamd') ? '' : 'none';
+      document.getElementById('xtRefLabel').textContent = m === 'wamd' ? 'Wamd reference (optional)' : 'Deema order number';
+      ref.placeholder = m === 'wamd' ? 'optional' : 'required';
+    }
+    how.addEventListener('change', paint);
+    paint();
+    J.modal('Extra time: class #' + l.n, box, [
+      { label: 'Back' },
+      { label: 'Add extra time', cls: 'primary', fn: function () {
+          var min = parseInt(document.getElementById('xtMin').value, 10);
+          if (!(min > 0)) { J.toast('Type the extra minutes'); return false; }
+          var amt = parseFloat(document.getElementById('xtAmt').value);
+          if (how.value !== 'bundle' && !(amt > 0)) { J.toast('Type the charge, or choose No charge (bundle)'); return false; }
+          if (how.value === 'deema' && !ref.value.trim()) { J.toast('Type the Deema order number'); return false; }
+          if (how.value === 'cash' && !proof.value.trim()) { J.toast('Type the proof file name'); return false; }
+          var r = S.extraTime(l.n, { minutes: min, mode: how.value, amount: amt, into: into.value, proof: proof.value.trim(), ref: ref.value.trim() });
+          if (!r) { J.toast('This class cannot take extra time'); return; }
+          J.toast('Class #' + l.n + ': +' + min + ' min' + (how.value === 'bundle' ? ' — the student\u2019s hours pay for it' : (how.value === 'link' ? ' — payment link ' + r.link : ' — ' + money(amt) + ' recorded')));
+          S.emit();
+        } }
+    ]);
+  }
+
   function num(l, key, disabled) {
     var i = h('input', { class: 'an-input num', type: 'number', step: '0.001', min: '0', value: l[key] == null ? '' : l[key], disabled: disabled, 'aria-label': key });
     i.addEventListener('input', function () { l[key] = i.value === '' ? null : parseFloat(i.value); var c = document.getElementById('an-net-' + l.n); if (c) c.textContent = money(net(l)); });
@@ -133,13 +191,16 @@
     td(h('strong', { text: '#' + l.n }), 'an-nowrap');
     td(l.student); td(l.teacher);
     td(l.date + ' ' + l.time, 'an-nowrap');
-    td(l.g + (l.g === 1 ? ' student' : ' students') + ', ' + l.hours + ' h', 'an-nowrap');
+    td(l.g + (l.g === 1 ? ' student' : ' students') + ', ' + l.hours + ' h' + (l.extraMin ? ' + ' + l.extraMin + ' min' : ''), 'an-nowrap');
     td(h('span', { class: 'an-badge' + (l.status === 'Completed' ? ' ok' : l.status === 'Cancelled' ? ' bad' : ' info'), text: l.noShow ? 'No-show' : l.status }));
     td(h('span', { class: 'an-nowrap' }, [l.pay,
       l.source === 'balance' ? h('span', { class: 'an-badge info', style: 'margin-left:6px', title: 'Paid from the balance — ' + l.bundle, text: 'balance · ' + String(l.bundle || '').replace('Package ', '') }) : null,
       l.source === 'link' && !l.paidBy ? h('span', { class: 'an-badge warn', style: 'margin-left:6px', title: 'Waiting for payment link ' + (l.link || ''), text: 'link ' + (l.link || '') }) : null,
       l.paidBy ? h('span', { class: 'an-badge ok', style: 'margin-left:6px', title: 'Paid by payment link ' + l.paidBy, text: 'by link' }) : null,
-      l.hoursUsed ? h('span', { class: 'an-badge', style: 'margin-left:6px', title: 'Its hours have left the balance', text: '−' + l.hours + ' h' }) : null
+      l.hoursUsed ? h('span', { class: 'an-badge', style: 'margin-left:6px', title: 'Its hours have left the balance', text: '−' + l.hours + ' h' }) : null,
+      l.extraMin ? h('span', { class: 'an-badge info', style: 'margin-left:6px', title: 'Extra time on top of the booked length', text: '+' + l.extraMin + ' min' }) : null,
+      l.extraCharge > 0 ? h('span', { class: 'an-badge ok', style: 'margin-left:6px', title: 'Charged for the extra time', text: money(l.extraCharge) }) : null,
+      l.extraLink ? h('span', { class: 'an-badge warn', style: 'margin-left:6px', title: 'Extra time waiting for payment link ' + l.extraLink, text: l.extraLink }) : null
     ]), 'an-nowrap');
     if (l.imported) {
       tr.appendChild(h('td', { colspan: 6, class: 'an-nowrap' }, [h('span', { class: 'an-badge', text: 'CRM-imported, no money: no actions' })]));
@@ -164,6 +225,7 @@
       acts.appendChild(h('button', { class: 'an-btn small danger', 'data-act': 'cancel', title: 'The class is not happening: no hours, no teacher pay', text: 'Cancel', onclick: function () { cancelModal(l, false); } }));
       acts.appendChild(h('button', { class: 'an-btn small', 'data-act': 'noshow', title: 'The student did not attend: a cancelled class that notified nobody', text: 'No-show', onclick: function () { cancelModal(l, true); } }));
     }
+    if ((l.status === 'Scheduled' || l.status === 'Completed') && !l.imported) acts.appendChild(h('button', { class: 'an-btn small', 'data-act': 'extra', title: 'Minutes on top of the booked length', text: '+ Extra time', onclick: function () { extraModal(l); } }));
     if (l.status === 'Cancelled' && !l.imported) acts.appendChild(h('button', { class: 'an-btn small', 'data-act': 'undo-cancel', text: 'Undo', onclick: function () { undoCancel(l); } }));
     if (rec.student) acts.appendChild(h('button', { class: 'an-btn small danger', 'data-act': 'undo-student', text: 'Undo', onclick: function () { undo(l, 'student'); } }));
     acts.appendChild(h('button', { class: 'an-btn small', 'data-act': 'ignore', disabled: !!(rec.teacher || rec.student) || rec.ignore, text: rec.ignore ? 'Ignored' : 'Ignore', onclick: function () { rec.ignore = true; S.log('Ignore', 'Class #' + l.n, 'Lectures #' + l.n); S.emit(); } }));
@@ -208,6 +270,6 @@
 (function () {
   if (document.querySelector('script[src^="/acct-new/acct-newclass.js"]')) return;
   var s = document.createElement('script');
-  s.src = '/acct-new/acct-newclass.js?v=2';
+  s.src = '/acct-new/acct-newclass.js?v=3';
   document.head.appendChild(s);
 })();
