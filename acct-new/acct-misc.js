@@ -898,18 +898,18 @@
       });
     }
     paint();
-    el.appendChild(h('div', { class: 'an-tablewrap' }, [h('table', { class: 'an-table', id: 'anEmployees' }, [
-      h('thead', {}, [h('tr', {}, ['Employee', 'Commission %', 'Collected for him', 'Commission earned', 'Paid to him', 'Due', 'Action'].map(function (t, i) {
-        return h('th', { class: i > 0 && i < 6 ? 'an-num' : '', text: t });
-      })]), tb])]));
+    var head1 = h('thead', {}, [h('tr', {}, ['Employee', 'Commission %', 'Collected for him', 'Commission earned', 'Paid to him', 'Due', 'Action'].map(function (t, i) {
+      return h('th', { class: i > 0 && i < 6 ? 'an-num' : '', text: t });
+    }))]);
+    el.appendChild(h('div', { class: 'an-tablewrap' }, [h('table', { class: 'an-table', id: 'anEmployees' }, [head1, tb])]));
     var log = h('tbody');
     st.commissions.slice().reverse().forEach(function (c) {
       log.appendChild(h('tr', {}, [h('td', { class: 'an-nowrap', text: c.date }), h('td', { text: c.employee }), h('td', { text: c.entry || '' }),
         h('td', { class: 'an-num', text: money(c.base) }), h('td', { class: 'an-num', text: money(c.amount) })]));
     });
     el.appendChild(h('h3', { style: 'margin:18px 0 6px', text: 'Commission movements' }));
-    el.appendChild(h('div', { class: 'an-tablewrap' }, [h('table', { class: 'an-table', id: 'anCommLog' }, [
-      h('thead', {}, [h('tr', {}, [h('th', { text: 'Date' }), h('th', { text: 'Employee' }), h('th', { text: 'Entry' }), h('th', { class: 'an-num', text: 'On amount' }), h('th', { class: 'an-num', text: 'Commission' })])]), log])]));
+    var head2 = h('thead', {}, [h('tr', {}, [h('th', { text: 'Date' }), h('th', { text: 'Employee' }), h('th', { text: 'Entry' }), h('th', { class: 'an-num', text: 'On amount' }), h('th', { class: 'an-num', text: 'Commission' })])]);
+    el.appendChild(h('div', { class: 'an-tablewrap' }, [h('table', { class: 'an-table', id: 'anCommLog' }, [head2, log])]));
     el.appendChild(note('A refund takes its commission back with it (the reversal sits in the same list). A commission paid out is a transfer like a teacher’s: Dr ' + st.def.comm_transfer[0] + ' / Cr ' + st.def.comm_transfer[1] + '.'));
   } });
 })();
