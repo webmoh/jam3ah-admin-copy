@@ -32,13 +32,13 @@
     if (!(l.price > 0)) { J.toast('Enter the class price first'); return; }
     var n = net(l), d = discAmt(l);
     J.bookModal({ title: 'Book revenue: class #' + l.n, key: 'student', amounts: [n, d, l.price], note: l.student + ' / dated ' + l.date + ' (class date)', onConfirm: function (lines) {
-      l.rec.student = S.post({ type: 'lecture', ref: l.n, label: 'Lectures #' + l.n }, l.date, 'Class #' + l.n + ' revenue (' + l.student + ')', lines);
+      l.rec.student = S.postOp('student', { type: 'lecture', ref: l.n, label: 'Lectures #' + l.n }, l.date, 'Class #' + l.n + ' revenue (' + l.student + ')', lines);
       J.toast('Revenue booked, dated ' + l.date); S.emit(); } });
   }
   function pressTeacher(l) {
     if (!(l.tamt > 0)) { J.toast('Enter the teacher amount first'); return; }
     J.bookModal({ title: 'Book teacher bill: class #' + l.n, key: 'teacher', amounts: [l.tamt, l.tamt], note: l.teacher + ' / dated ' + l.date + ' (class date)', onConfirm: function (lines) {
-      var id = S.post({ type: 'lecture', ref: l.n, label: 'Lectures #' + l.n }, l.date, 'Class #' + l.n + ' teacher bill (' + l.teacher + ')', lines);
+      var id = S.postOp('teacher', { type: 'lecture', ref: l.n, label: 'Lectures #' + l.n }, l.date, 'Class #' + l.n + ' teacher bill (' + l.teacher + ')', lines);
       l.rec.teacher = id;
       S.bills.push({ id: 'B-' + (S._bill++), lec: l.n, tid: l.tid, lesson: 'Class #' + l.n + ' ' + l.student, date: l.date, amount: l.tamt, paid: 0, entry: id, basis: l.basis, hours: l.hours });
       J.toast('Teacher bill booked, dated ' + l.date); S.emit(); } });
