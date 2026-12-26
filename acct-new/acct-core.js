@@ -942,7 +942,7 @@
   // recorded it, on the day it was collected — the same call the live Mark paid uses.
   store.links.forEach(function (p) {
     if (p.status !== 'Paid' || p.refunded >= p.amount) return;
-    store.accrueCommission(p.by, r3(p.amount - (p.refunded || 0)), { type: 'commission', ref: p.id, label: 'Payment link ' + p.id }, p.id, p.date);
+    store.accrueCommission(p.by || 'Staff A', r3(p.amount - (p.refunded || 0)), { type: 'commission', ref: p.id, label: 'Payment link ' + p.id }, p.id, p.date);
   });
 
 
