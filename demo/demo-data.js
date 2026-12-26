@@ -32,14 +32,22 @@
     ];
 
     var TEACHERS = [
-        { id: 101, name: 'Teacher One', subjects: 'Mathematics, Physics', source: 'platform', source_note: '', phone: '+965 5000 0101', email: 'teacher.one@example.com', has_portal_login: true, hours_set_at: '2026-10-04T09:00:00Z', has_working_hours: true, upcoming_count: 6, total_count: 84, rating_count: 21, rating_avg: 4.7, active: true, hourly_rate_kwd: null, rate_tiers: { '1': 9, '2': 8.5, '3': 8, '4': 8, '5plus': 7 }, commission_10: false, rate_history: [] },
-        { id: 102, name: 'Teacher Two', subjects: 'Chemistry', source: 'platform', source_note: '', phone: '+965 5000 0102', email: 'teacher.two@example.com', has_portal_login: true, hours_set_at: '2026-10-11T09:00:00Z', has_working_hours: true, upcoming_count: 3, total_count: 52, rating_count: 12, rating_avg: 4.4, active: true, hourly_rate_kwd: null, rate_tiers: { '1': 10, '2': 10, '3': 9, '4': 9, '5plus': 8 }, commission_10: true, rate_history: [] },
-        { id: 103, name: 'Teacher Three', subjects: 'English', source: 'imported', source_note: 'Added from the teacher database', phone: '+965 5000 0103', email: 'teacher.three@example.com', has_portal_login: true, hours_set_at: '2026-11-02T09:00:00Z', has_working_hours: true, upcoming_count: 2, total_count: 31, rating_count: 9, rating_avg: 4.9, active: true, hourly_rate_kwd: null, rate_tiers: null, commission_10: false, rate_history: [] },
-        { id: 104, name: 'Teacher Four', subjects: 'Biology', source: 'platform', source_note: '', phone: '', email: '', has_portal_login: false, hours_set_at: null, has_working_hours: false, upcoming_count: 0, total_count: 12, rating_count: 3, rating_avg: 4.0, active: false }
+        { id: 101, name: 'Teacher One', subjects: 'Mathematics, Physics', source: 'platform', source_note: '', phone: '+965 5000 0101', email: 'teacher.one@example.com', has_portal_login: true, hours_set_at: '2026-10-04T09:00:00Z', has_working_hours: true, upcoming_count: 6, total_count: 84, rating_count: 21, rating_avg: 4.7, active: true, hourly_rate_kwd: 9, rate_tiers: null, bundle_rates: null },
+        { id: 102, name: 'Teacher Two', subjects: 'Chemistry', source: 'platform', source_note: '', phone: '+965 5000 0102', email: 'teacher.two@example.com', has_portal_login: true, hours_set_at: '2026-10-11T09:00:00Z', has_working_hours: true, upcoming_count: 3, total_count: 52, rating_count: 12, rating_avg: 4.4, active: true, hourly_rate_kwd: 10, rate_tiers: null, bundle_rates: null },
+        { id: 103, name: 'Teacher Three', subjects: 'English', source: 'imported', source_note: 'Added from the teacher database', phone: '+965 5000 0103', email: 'teacher.three@example.com', has_portal_login: true, hours_set_at: '2026-11-02T09:00:00Z', has_working_hours: true, upcoming_count: 2, total_count: 31, rating_count: 9, rating_avg: 4.9, active: true, hourly_rate_kwd: null, rate_tiers: null, bundle_rates: null },
+        { id: 104, name: 'Teacher Four', subjects: 'Biology', source: 'platform', source_note: '', phone: '', email: '', has_portal_login: false, hours_set_at: null, has_working_hours: false, upcoming_count: 0, total_count: 12, rating_count: 3, rating_avg: 4.0, active: false, hourly_rate_kwd: 6.5, rate_tiers: null, bundle_rates: null }
+    ];
+
+    // ── Bundles (the package catalogue the teacher form's bundle grid reads) ──
+    var BUNDLES = [
+        { id: 1, name: 'Quick support', hours: 2,  price_kwd: 32,  active: true },
+        { id: 2, name: 'Focus',         hours: 4,  price_kwd: 62,  active: true },
+        { id: 3, name: 'Progress',      hours: 8,  price_kwd: 120, active: true },
+        { id: 4, name: 'Custom plan',   hours: 20, price_kwd: 250, active: true }
     ];
 
     var CUSTOMERS = [
-        { id: 1, name: 'Student A', phone: '+965 5000 0001', balance_hours: 6.5, balance_kwd: 110.5, total_paid_kwd: 420.0, bundles_count: 2, created_at: '2026-09-02T09:15:00Z', hourly_rate_kwd: 6.5, rate_tiers: null, commission_10: false, rate_history: [] },
+        { id: 1, name: 'Student A', phone: '+965 5000 0001', balance_hours: 6.5, balance_kwd: 110.5, total_paid_kwd: 420.0, bundles_count: 2, created_at: '2026-09-02T09:15:00Z' },
         { id: 2, name: 'Student B', phone: '+965 5000 0002', balance_hours: 2.0, balance_kwd: 34.0, total_paid_kwd: 289.0, bundles_count: 1, created_at: '2026-09-14T17:40:00Z' },
         { id: 3, name: 'Student C', phone: '+965 5000 0003', balance_hours: 0, balance_kwd: 0, total_paid_kwd: 170.0, bundles_count: 1, created_at: '2026-10-01T11:05:00Z' },
         { id: 4, name: 'Student D', phone: '+965 5000 0004', balance_hours: 11.0, balance_kwd: 187.0, total_paid_kwd: 510.0, bundles_count: 3, created_at: '2026-10-19T14:25:00Z' },
@@ -241,7 +249,8 @@
         'session-requests': PIPELINE,
         'customers': CUSTOMERS,
         'students': STUDENTS,
-        'teachers': TEACHERS
+        'teachers': TEACHERS,
+        'bundles': BUNDLES
     };
 
     var COLLECTIONS = {
@@ -250,7 +259,8 @@
         'customers': CUSTOMERS,
         'students': STUDENTS,
         'teachers': TEACHERS,
-        'session-requests': PIPELINE
+        'session-requests': PIPELINE,
+        'bundles': BUNDLES
     };
 
     // One record, as its panel expects to open it: the list row plus the parts
@@ -418,4 +428,64 @@
 
         return realFetch(input, init);
     };
+})();
+
+/* teacher-rate-modes.js — DEMO PRESENTATION ONLY.
+
+   The owner settled on two ways to pay a teacher, and no 10% cut:
+     1. Same for any group size  — one hourly rate.
+     2. Depends on the bundle    — a rate per bundle, on top of a normal rate for the
+                                   classes no bundle pays for.
+   "Depends on group size" (the 1 / 2 / 3 / 4 / 5+ boxes) and the "Org takes 10% of
+   monthly earnings" flag are gone from the panel this copy presents.
+
+   admin.js is a 2.4 MB vendor bundle that is not edited here, so this file hides
+   those two controls and the profile's "10% COMMISSION" row wherever the panel
+   renders them. Nothing else changes: the form still saves through the same fields
+   (hourly_rate_kwd, bundle_rates), and the demo data carries no tiers and no cut.
+   Remove the one <script> tag that loads this file and the panel is back to the
+   vendor's own form. */
+(function () {
+    'use strict';
+
+    var root = document.documentElement;
+    root.classList.add('jm-two-rate-modes');
+
+    var css = document.createElement('style');
+    css.textContent = [
+        /* the "Depends on group size" option, in both toggles that offer it */
+        '.jm-two-rate-modes #teacherRateModeToggle [data-ratemode="tiers"],',
+        '.jm-two-rate-modes #teacherNormalRateModeToggle [data-normalmode="tiers"] { display: none !important; }',
+        /* the five per-group-size boxes */
+        '.jm-two-rate-modes #teacherRateTiersWrap { display: none !important; }',
+        /* the 10% flag and the form-field it sits in */
+        '.jm-two-rate-modes .form-field:has(#teacherCommission) { display: none !important; }'
+    ].join('\n');
+    document.head.appendChild(css);
+
+    /* The profile prints its own "10% COMMISSION" row; hide that row wherever the
+       profile is rendered. */
+    function hideCommissionRow() {
+        var rows = document.querySelectorAll('.detail-row');
+        for (var i = 0; i < rows.length; i++) {
+            var label = rows[i].querySelector('.detail-label');
+            if (label && /10%\s*COMMISSION/i.test(label.textContent)) {
+                rows[i].style.display = 'none';
+            }
+        }
+    }
+
+    var pending = null;
+    function schedule() {
+        if (pending) return;
+        pending = setTimeout(function () { pending = null; hideCommissionRow(); }, 120);
+    }
+
+    function start() {
+        hideCommissionRow();
+        new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
+    }
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+    else start();
 })();
