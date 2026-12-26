@@ -36,21 +36,26 @@
   function transfer(t) {
     var total = owed(t.id), amt = h('input', { class: 'an-input num', id: 'trAmt', type: 'number', step: '0.001', value: total });
     var date = h('input', { class: 'an-input', id: 'trDate', type: 'date', value: S.TODAY }), ref = h('input', { class: 'an-input wide', id: 'trRef', placeholder: 'Bank reference' });
+    // The owner (2026-12-26): the transfer says where the money came from.
+    var from = h('select', { class: 'an-select', id: 'trFrom' }, [h('option', { value: '', text: 'Choose…' }), h('option', { value: 'Cash', text: 'Cash' }), h('option', { value: 'Bank', text: 'Bank' })]);
     var err = h('div', { class: 'an-err' }), prev = h('div'), pk = J.picker('transfer', [0, 0]), pkHost = pk.el;
     function upd() { prev.innerHTML = ''; var a = r3(parseFloat(amt.value)); if (!(a > 0)) { pk.set([0, 0]); return; } pk.set([a, a]); var left = a, rows = [];
       open(t.id).forEach(function (b) { if (left <= 0) return; var need = r3(b.amount - b.paid), p = Math.min(need, left); left = r3(left - p); rows.push(b.lesson + ': ' + (p < need ? 'part ' : 'full ') + money(p)); });
       prev.appendChild(h('div', { class: 'an-hint', text: 'Closes oldest first: ' + rows.join(' / ') })); }
     amt.addEventListener('input', upd); upd();
     var b = h('div', {}, [h('p', { class: 'an-note', text: t.name + ' / open ' + money(total) + ' KWD' }),
-      h('div', { class: 'an-field' }, [h('label', { text: 'Amount (KWD)' }), amt]), h('div', { class: 'an-field' }, [h('label', { text: 'Transfer date' }), date]), h('div', { class: 'an-field' }, [h('label', { text: 'Reference' }), ref]), prev, pkHost, err]);
+      h('div', { class: 'an-field' }, [h('label', { text: 'Amount (KWD)' }), amt]), h('div', { class: 'an-field' }, [h('label', { text: 'Paid from' }), from]), h('div', { class: 'an-field' }, [h('label', { text: 'Transfer date' }), date]), h('div', { class: 'an-field' }, [h('label', { text: 'Reference' }), ref]), prev, pkHost, err]);
     J.modal('Mark transfer', b, [{ label: 'Cancel' }, { label: 'Record transfer', cls: 'primary', fn: function () {
       var a = r3(parseFloat(amt.value)); if (!(a > 0)) { err.textContent = 'Enter an amount'; return false; }
       if (a > total + 0.0005) { err.textContent = 'More than the open ' + money(total) + ' KWD. Not allowed.'; return false; }
+      if (!from.value) { err.textContent = 'Choose where the money went: Cash or Bank.'; return false; }
       if (!date.value || !ref.value.trim()) { err.textContent = 'Date and reference are required'; return false; }
       var id = 'T-' + (S._tr++), alloc = [], left = a;
       open(t.id).forEach(function (bl) { if (left <= 0) return; var p = Math.min(r3(bl.amount - bl.paid), left); left = r3(left - p); bl.paid = r3(bl.paid + p); alloc.push({ bill: bl, amt: p }); });
-      var e = S.post({ type: 'transfer', ref: id, label: 'Transfer ' + id }, date.value, 'Teacher transfer: ' + t.name + ' / ' + ref.value.trim(), pk.lines());
-      S.transfers.unshift({ id: id, tid: t.id, name: t.name, amount: a, date: date.value, ref: ref.value.trim(), entry: e, alloc: alloc });
+      var acctOut = from.value === 'Cash' ? A.cash : A.bank;
+      var lines = pk.lines().map(function (l) { return l.cr ? { acct: acctOut, cr: l.cr } : l; });
+      var e = S.post({ type: 'transfer', ref: id, label: 'Transfer ' + id }, date.value, 'Teacher transfer: ' + t.name + ' / ' + from.value + ' / ' + ref.value.trim(), lines);
+      S.transfers.unshift({ id: id, tid: t.id, name: t.name, amount: a, date: date.value, ref: ref.value.trim(), from: from.value, entry: e, alloc: alloc });
       J.toast('Transfer recorded'); S.emit();
     } }]);
   }
