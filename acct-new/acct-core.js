@@ -156,6 +156,19 @@
     if (!e || e.void) return null;
     e.void = { at: TODAY, by: ME, why: why || '' };
     store.audit.unshift({ at: TODAY + ' 12:00', by: ME, action: 'Entry voided', entry: e.id, memo: e.memo, src: e.src.label, why: why || '' });
+    // Owner (2026-12-26): voiding the entry that recorded a payout puts its links
+    // back where they were — paid, the money not yet received — so the payout can be
+    // recorded again with the right figure. No second step.
+    if (e.src && e.src.type === 'payout') {
+      var ids = String(e.src.ref || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+      var back = [];
+      store.links.forEach(function (p) {
+        if (p.ePayout === id || ids.indexOf(p.id) > -1) { p.payout = false; p.ePayout = null; back.push(p.id); }
+      });
+      if (back.length) {
+        store.audit.unshift({ at: TODAY + ' 12:00', by: ME, action: 'Payout entry voided — links back to paid, money not received', entry: e.id, memo: back.join(', '), src: e.src.label, why: why || '' });
+      }
+    }
     return e;
   };
   store.live = function () { return store.entries.filter(function (e) { return !e.void; }); };
