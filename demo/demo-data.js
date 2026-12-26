@@ -571,6 +571,17 @@
         });
     }
 
+    // One place both the card and the class form read: the movements of a customer,
+    // by name, static demo history first and then whatever the panels wrote.
+    window.__jmBalance = {
+        movesFor: function (name) {
+            var id = null;
+            CUST.forEach(function (c) { if (c.name === name) id = c.id; });
+            if (id == null) return null;
+            return (MOVES[id] || []).concat(liveMoves(id));
+        }
+    };
+
     function totalHours(customerId) {
         var moves = (MOVES[customerId] || []).concat(liveMoves(customerId));
         var t = 0;
