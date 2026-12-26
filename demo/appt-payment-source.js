@@ -50,6 +50,17 @@
     }
 
     function money(n) { return Number(n).toFixed(3); }
+    // Single hours: the first hour and each additional hour, straight from Pricing.
+    function singlePrice(hours) {
+        var s = S();
+        if (s && s.classPrice) return s.classPrice(1, hours);
+        return 17 + Math.max(0, hours - 1) * 15;
+    }
+    function singleHours() {
+        var i = document.getElementById('jmPsSingleHours');
+        var h = i ? parseFloat(i.value) : 1;
+        return h > 0 ? h : 1;
+    }
 
     function build() {
         var host = document.createElement('div');
@@ -62,6 +73,9 @@
             '<select id="jmPsBalance" disabled></select></label>' +
             '<label class="jm-ps-opt"><input type="radio" name="jmPs" value="link"> New payment link — ' +
             '<select id="jmPsLink"></select></label>' +
+            '<label class="jm-ps-opt" id="jmPsSingleRow" style="display:none">Hours on the link ' +
+            '<input id="jmPsSingleHours" type="number" min="0.5" step="0.5" value="1" style="width:70px">' +
+            '<span class="jm-ps-hint" id="jmPsSinglePrice" style="margin:0"></span></label>' +
             '<p class="jm-ps-msg bad" id="jmPsMsg">Payment source is required.</p>';
         return host;
     }
@@ -94,6 +108,10 @@
             o.textContent = b.name + ' — ' + b.hours + ' h — ' + money(b.price) + ' KWD';
             linkSel.appendChild(o);
         });
+        var single = document.createElement('option');
+        single.value = '__single';
+        single.textContent = 'Single hours — ' + money(singlePrice(1)) + ' first hour, ' + money(singlePrice(2) - singlePrice(1)) + ' each additional';
+        linkSel.appendChild(single);
     }
 
     function setMsg(host) {
@@ -104,6 +122,9 @@
         if (state.source === 'balance') {
             var left = hoursLeft(state.student, state.bundle);
             msg.textContent = 'From ' + state.bundle + ' — ' + left.toFixed(1) + ' h left; the hours leave the balance when the class is done.';
+        } else if (state.bundle === '__single') {
+            var h = singleHours();
+            msg.textContent = 'A payment link for ' + h + ' single hour' + (h === 1 ? '' : 's') + ' — ' + money(singlePrice(h)) + ' KWD (' + money(singlePrice(1)) + ' first hour, ' + money(singlePrice(2) - singlePrice(1)) + ' each additional).';
         } else {
             var b = bundles().filter(function (x) { return x.name === state.bundle; })[0];
             msg.textContent = 'A payment link for ' + state.bundle + (b ? ' (' + money(b.price) + ' KWD)' : '') + ' will be made with the class.';
@@ -150,7 +171,19 @@
         host.querySelector('#jmPsLink').addEventListener('change', function (e) {
             state.bundle = e.target.value; state.source = 'link'; setMsg(host); lock(host, true);
             host.querySelector('input[value="link"]').checked = true;
+            singleRow(host);
         });
+        var sh = host.querySelector('#jmPsSingleHours');
+        if (sh) sh.addEventListener('input', function () { setMsg(host); singleRow(host); });
+    }
+
+    function singleRow(host) {
+        var row = host.querySelector('#jmPsSingleRow');
+        if (!row) return;
+        var on = state.source === 'link' && state.bundle === '__single';
+        row.style.display = on ? 'flex' : 'none';
+        var p = host.querySelector('#jmPsSinglePrice');
+        if (p && on) p.textContent = ' = ' + money(singlePrice(singleHours())) + ' KWD';
     }
 
     function isNewForm() {
@@ -178,11 +211,12 @@
             guardSubmit(host);
             refreshOptions(host);
             setMsg(host);
+            singleRow(host);
             lock(host, isNewForm());
         } else {
             // the student may have been picked after the block was drawn
             var name = studentFromForm();
-            if (name !== state.student) { refreshOptions(host); setMsg(host); }
+            if (name !== state.student) { refreshOptions(host); setMsg(host); singleRow(host); }
         }
         var sb = document.getElementById('apptFormSubmit');
         if (sb) {
@@ -203,6 +237,7 @@
                     var b = JSON.parse(init.body);
                     b.payment_source = state.source;
                     b.payment_bundle = state.bundle;
+                    if (state.bundle === '__single') { b.payment_hours = singleHours(); b.payment_amount = singlePrice(singleHours()); }
                     init = Object.assign({}, init, { body: JSON.stringify(b) });
                 }
             } catch (e) {}
