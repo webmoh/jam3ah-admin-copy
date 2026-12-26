@@ -793,7 +793,12 @@
   function formName() {
     var t = document.getElementById('teacherFormTitle');
     if (!t) return '';
-    return (t.textContent || '').replace(/^\s*(Edit|Add|New)\s+teacher\s*/i, '').replace(/^\s*(Edit|Add|New)\s*/i, '').trim();
+    return (t.textContent || '').replace(/^\s*(Edit|Add|New)\s+/i, '').trim();
+  }
+  function panelName() {
+    var t = document.getElementById('teacherDetailTitle');
+    if (!t) return '';
+    return (t.textContent || '').replace(/\s+(Active|Inactive|Suspended|Pending|Archived)\s*$/i, '').trim();
   }
   function save() {
     try {
@@ -861,8 +866,7 @@
   }
 
   function profileRow() {
-    var title = document.getElementById('teacherDetailTitle');
-    var t = tch(title ? (title.textContent || '').trim() : '');
+    var t = tch(panelName());
     if (!t) return;
     var rows = document.querySelectorAll('.detail-row');
     for (var i = 0; i < rows.length; i++) {
