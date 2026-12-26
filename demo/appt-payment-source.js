@@ -383,17 +383,30 @@
  var realFetch = window.fetch ? window.fetch.bind(window) : null;
 
  function pad2(n) { return (n < 10 ? '0' : '') + n; }
- function isoParts(iso) {
- var d = iso ? new Date(iso) : new Date();
- if (isNaN(d.getTime())) d = new Date();
- return { date: d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()),
- time: pad2(d.getHours()) + ':' + pad2(d.getMinutes()) };
+ // Kuwait wall time (the panel's own KwTime): the class must show the same clock
+ // the booking form shows, whatever the browser's zone is.
+ function kwParts(iso) {
+ var ms = iso ? new Date(iso).getTime() : Date.now();
+ if (isNaN(ms)) ms = Date.now();
+ if (window.KwTime && window.KwTime.toInput) {
+ var v = window.KwTime.toInput(ms);
+ if (v) return { date: v.slice(0, 10), time: v.slice(11, 16) };
+ }
+ var d = new Date(ms + 180 * 60000);
+ return { date: d.toISOString().slice(0, 10), time: d.toISOString().slice(11, 16) };
+ }
+ function storeTeacher(name) {
+ var S2 = window.JamAcctNew && window.JamAcctNew.store;
+ var list = (S2 && S2.teachers) || [];
+ var want = String(name || '').split(' \u2014 ')[0].split(' - ')[0].replace(/\s+/g, ' ').trim();
+ var hit = list.filter(function (t) { return t.name.toLowerCase() === want.toLowerCase(); })[0];
+ if (!hit) hit = list.filter(function (t) { return want && t.name.toLowerCase().indexOf(want.toLowerCase()) === 0; })[0];
+ return hit || list[0] || { id: 't1', name: 'Teacher One' };
  }
  function teacherPick() {
  var t = document.getElementById('apptTeacher');
- if (!t) return { id: 't1', name: 'Teacher One' };
- var name = t.selectedIndex > -1 ? cleanName(t.options[t.selectedIndex].textContent) : 'Teacher One';
- return { id: t.value || 't1', name: name || 'Teacher One' };
+ var raw = (t && t.selectedIndex > -1) ? cleanName(t.options[t.selectedIndex].textContent) : 'Teacher One';
+ return { id: t ? t.value : '', name: raw || 'Teacher One' };
  }
  function rowsNow() {
  drawPrices(document.getElementById('jmPaySource'));
@@ -451,10 +464,11 @@
  var st = meta2.rows || [];
  if (!st.length) return;
  var first = st[0] || {};
- var when = isoParts(meta2.starts_at);
+ var when = kwParts(meta2.starts_at);
  var hours = meta2.duration_min ? r2(Number(meta2.duration_min) / 60) : 1;
  var n = 4000 + S2.lectures.length + 1;
- var lec = { n: n, student: first.name || 'Student', teacher: meta2.teacher_name || 'Teacher One', tid: meta2.teacher_id || 't1',
+ var tt = storeTeacher(meta2.teacher_name);
+ var lec = { n: n, student: first.name || 'Student', teacher: tt.name, tid: tt.id,
  date: when.date, time: when.time, g: st.length || 1, hours: hours,
  status: 'Scheduled', pay: 'Unpaid', disc: 0, bundle: first.payment_bundle || null,
  students: st.map(function (s) { return { name: s.name, price: s.price, disc: s.discount || 0, discType: s.discount_type || '%' }; }),
@@ -482,6 +496,13 @@
  });
  S2.log('Class added from Appointments', 'Class #' + n + ' · ' + lec.student, 'Lectures #' + n);
  S2.emit();
+ // The booking landed, so the vendor's catch-all note is not true: the demo API
+ // answers with the bare record, the panel reads `data.appointment.id` and throws
+ // after the appointment was already created.
+ setTimeout(function () {
+ var fe = document.getElementById('apptFormError');
+ if (fe && /Failed to save appointment/i.test(fe.textContent || '')) fe.textContent = '';
+ }, 400);
  } catch (e) { if (window.console) console.error('[jm] appointment → class failed', e); }
  }).catch(function () {});
  }
