@@ -494,7 +494,9 @@
  var first = st[0] || {};
  var when = kwParts(meta2.starts_at);
  var hours = meta2.duration_min ? r2(Number(meta2.duration_min) / 60) : 1;
- var n = 4000 + S2.lectures.length + 1;
+ var n = 3000;
+ (S2.lectures || []).forEach(function (x) { var v = Number(x && x.n) || 0; if (v > n) n = v; });
+ n = n + 1;
  var tt = storeTeacher(meta2.teacher_name);
  var lec = { n: n, student: first.name || 'Student', teacher: tt.name, tid: tt.id,
  date: when.date, time: when.time, g: st.length || 1, hours: hours,
