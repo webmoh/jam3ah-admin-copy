@@ -85,6 +85,9 @@
         var bundles = S.bundles.filter(function (b) { return b.active !== false; });
         // From balance
         var held = bundles.map(function (b) { return { b: b, left: S.hoursLeft(state.student, b.name) }; });
+        // Manual-credit hours have no bundle: they sit in Normal hours (manual p.406).
+        var normalLeft = S.hoursLeft(state.student, 'Normal hours');
+        if (normalLeft > 0) held.push({ b: { id: 'normal', name: 'Normal hours', hours: 1, price: 0 }, left: normalLeft, normal: true });
         var anyHeld = held.filter(function (x) { return x.left > 0; });
         var balCard = h('div', { class: 'an-src' + (state.source === 'balance' ? ' active' : '') + (anyHeld.length ? '' : ' off') });
         balCard.appendChild(h('div', { class: 'an-src-head' }, [
@@ -98,7 +101,7 @@
             var id = 'ncBal-' + x.b.id;
             var row = h('label', { class: 'an-src-opt' + (state.source === 'balance' && state.bundle === x.b.name ? ' picked' : '') }, [
               h('input', { type: 'radio', name: 'ncBundle', value: x.b.name, id: id, checked: state.source === 'balance' && state.bundle === x.b.name }),
-              h('span', { text: x.b.name + ' — ' + x.left.toFixed(1) + ' h left · ' + r3(x.b.price / x.b.hours).toFixed(3) + ' KWD/h' })
+              h('span', { text: x.b.name + ' — ' + x.left.toFixed(1) + ' h left' + (x.normal ? '' : ' · ' + r3(x.b.price / x.b.hours).toFixed(3) + ' KWD/h') })
             ]);
             row.querySelector('input').addEventListener('change', function () { state.source = 'balance'; state.bundle = x.b.name; drawSources(); });
             list.appendChild(row);
