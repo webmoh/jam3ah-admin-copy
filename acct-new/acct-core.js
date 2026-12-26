@@ -243,6 +243,61 @@
     store.moves.push({ customer: customer, date: date, what: 'Class ' + ref, pool: store.poolKey(b.name), h: -hours, k: -r3(per * hours), kind: 'class', ref: ref });
   };
 
+  // Hours a student still holds on one bundle. The movements are the same ones the
+  // customer card shows (demo layer exposes them as window.__jmBalance), so what the
+  // class form offers is exactly what the profile says is left.
+  store.movesFor = function (customer) {
+    var m = (window.__jmBalance && window.__jmBalance.movesFor) ? window.__jmBalance.movesFor(customer) : null;
+    return m || store.moves.filter(function (x) { return x.customer === customer; });
+  };
+  store.hoursLeft = function (customer, bundleName) {
+    var pool = store.poolKey(bundleName), left = 0;
+    store.movesFor(customer).forEach(function (m) { if (m.pool === pool) left += m.h; });
+    return r3(left);
+  };
+  store.classes = function () { return store.lectures; };
+  store.teacherName = function (tid) { var t = store.teachers.filter(function (x) { return x.id === tid; })[0]; return t ? t.name : ''; };
+
+  // A new class. The owner's rule (2026-12-26): every class says how it is paid
+  // before it is saved — from a bundle the student already holds, or with a new
+  // payment link for a bundle.
+  store.newClass = function (o) {
+    var n = 3100 + (store._lec = (store._lec || 0) + 1);
+    var l = {
+      n: n, student: o.student, teacher: store.teacherName(o.tid), tid: o.tid,
+      date: o.date, time: o.time, g: o.g, hours: o.hours, status: 'Scheduled',
+      pay: 'Unpaid', disc: 0, bundle: o.bundle || null, source: o.source,
+      rec: { teacher: null, student: null, ignore: false }
+    };
+    l.price = o.price != null ? o.price : store.classPrice(o.g, o.hours);
+    var b = store.teacherBasis(l.tid, l.hours, l.bundle);
+    l.tamt = b.rate == null ? null : r3(b.rate * l.hours);
+    l.basis = b.text;
+    store.lectures.push(l);
+    if (o.source === 'link') {
+      var bd = store.bundle(o.bundle);
+      var id = 'PL-' + (200 + store.links.length);
+      var link = { id: id, title: 'Session #' + n, customer: o.student, purpose: 'Session', amount: bd ? bd.price : l.price, status: 'Active', gw: '', method: '', date: TODAY, payout: false, refunded: 0, lec: n };
+      store.links.unshift(link);
+      l.link = id;
+      l.pay = 'Unpaid — link ' + id;
+    }
+    return l;
+  };
+
+  // The class is done: its hours leave the bundle it was paid from.
+  store.completeClass = function (n) {
+    var l = store.lectures.filter(function (x) { return x.n === n; })[0];
+    if (!l || l.status === 'Completed') return null;
+    l.status = 'Completed';
+    if (l.bundle && !l.hoursUsed && (l.source === 'balance' || l.paidBy)) {
+      store.useHours(l.student, l.bundle, l.hours, l.date, l.n);
+      l.hoursUsed = true;
+      l.hoursPending = false;
+    }
+    return l;
+  };
+
   // A class paid by a payment link. The owner's rule (2026-12-26):
   //   1. one money-in entry in Entries, source Payment link
   //   2. the class turns Paid
