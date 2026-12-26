@@ -90,10 +90,9 @@
         host.className = 'jm-ps';
         host.id = 'jmPaySource';
         host.innerHTML =
-            '<h5>Price per student *</h5>' +
             '<p class="jm-ps-hint">Each student is charged on his own: his own price and his own discount. The class charge and the Jam3ah discount are gone.</p>' +
             '<div id="jmPsRows"></div>' +
-            '<h5 style="margin-top:12px">Payment source *</h5>' +
+            '<div class="jm-ps-hint" style="margin:10px 0 4px;text-transform:uppercase;letter-spacing:.04em;font-weight:600">How it is paid *</div>' +
             '<p class="jm-ps-hint">A class cannot be saved until it says how it is paid.</p>' +
             '<label class="jm-ps-opt"><input type="radio" name="jmPs" value="balance"> From balance — ' +
             '<select id="jmPsBalance" disabled></select></label>' +
@@ -292,6 +291,12 @@
                 var el = document.getElementById(id);
                 if (el && el.style.display !== 'none') el.style.display = 'none';
             });
+        }
+        var payField = document.getElementById('apptPayField');
+        if (payField && host && host.parentNode !== payField) {
+            var anchorEl = document.getElementById('apptCustomWrap') || document.getElementById('apptChargeToggle');
+            if (anchorEl && anchorEl.parentNode === payField) payField.insertBefore(host, anchorEl);
+            else payField.appendChild(host);
         }
         if (host) drawPrices(host);
         var sb = document.getElementById('apptFormSubmit');
