@@ -67,6 +67,27 @@
     } }]);
   }
 
+  // Cancelling a link that was never paid — the platform's own rule: nothing is
+  // written while a link is unpaid, so cancelling moves no money and no hours.
+  function cancelModal(p) {
+    var why = h('input', { class: 'an-input wide', placeholder: 'Why is it being cancelled?', id: 'plCancelWhy' });
+    var body = h('div');
+    body.appendChild(h('p', { class: 'an-note', text: p.id + ' / ' + p.title + ' / ' + p.customer + ' / ' + money(p.amount) + ' KWD — not paid yet.' }));
+    body.appendChild(h('p', { class: 'an-note', text: 'Nothing is written in the books while a link is unpaid, so cancelling it moves no money, no hours and no balance. The link stays in this list as Cancelled.' }));
+    body.appendChild(field('Reason', why));
+    J.modal('Cancel this payment link?', body, [{ label: 'Keep it' }, { label: 'Cancel link', cls: 'primary', fn: function () {
+      p.status = 'Cancelled';
+      p.cancelledWhy = why.value.trim();
+      p.cancelledOn = S.TODAY;
+      if (p.lec) {
+        var l = S.lectures.filter(function (x) { return x.n === p.lec; })[0];
+        if (l && !l.paidBy) { l.pay = 'Unpaid — link cancelled'; l.link = null; }
+      }
+      J.toast('Link ' + p.id + ' cancelled — nothing was written');
+      S.emit();
+    } }]);
+  }
+
   function payoutModal() {
     var gw = h('select', { class: 'an-select', id: 'poGw' }, [h('option', { text: 'Payzah' }), h('option', { text: 'Deema' })]);
     var list = h('div'), recv = h('input', { class: 'an-input num', type: 'number', step: '0.001', id: 'poRecv' });
@@ -160,6 +181,7 @@
       var cls = p.status === 'Paid' ? 'ok' : p.status === 'Active' ? 'info' : 'bad';
       var acts = h('div', { class: 'an-btnrow' });
       if (p.status === 'Active' && p.lec) acts.appendChild(h('button', { class: 'an-btn small', 'data-act': 'mark-paid', 'data-link': p.id, text: 'Mark paid', onclick: function () { markPaid(p); } }));
+      if (p.status === 'Active') acts.appendChild(h('button', { class: 'an-btn small danger', 'data-act': 'cancel', 'data-link': p.id, text: 'Cancel', onclick: function () { cancelModal(p); } }));
       if (p.status === 'Paid') acts.appendChild(h('button', { class: 'an-btn small', 'data-act': 'refund', 'data-link': p.id, disabled: p.refunded >= p.amount, text: 'Refund', onclick: function () { refundModal(p); } }));
       if (p.manual) acts.appendChild(h('button', { class: 'an-btn small danger', 'data-act': 'undo-wamd', text: 'Undo', onclick: function () { undoWamd(p); } }));
       tb.appendChild(h('tr', { 'data-link': p.id }, [
