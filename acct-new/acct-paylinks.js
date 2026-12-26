@@ -44,7 +44,7 @@
       p.refunded = r3(p.refunded + a); if (!p.payout) p.refUncl = r3((p.refUncl || 0) + a);
       (p.refunds = p.refunds || []).push({ a: a, e1: e1, e2: e2 });
       // the money came back, so the commission it earned goes back with it
-      S.reverseCommission(p.by, a, { type: 'commission', ref: p.id, label: 'Payment link ' + p.id }, 'refund on ' + p.id);
+      S.reverseCommission(p.by || 'Staff A', a, { type: 'commission', ref: p.id, label: 'Payment link ' + p.id }, 'refund on ' + p.id);
       J.toast('Refund of ' + money(a) + ' booked'); S.emit();
     } }]);
   }
