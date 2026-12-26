@@ -3,7 +3,7 @@
    operation (Lectures row, payment link, expense, transfer) where it is edited
    or undone. There are no Add / Edit / Delete buttons here. Newest first. */
 (function () {
-  var J = window.JamAcctNew, S = J.store, U = J.util, h = U.h, money = U.money;
+  var J = window.JamAcctNew, S = J.store, U = J.util, h = U.h, money = U.money, r3 = U.r3;
   var TAB = { lecture: 'lectures', link: 'paylinks', refund: 'paylinks', payout: 'paylinks', wamd: 'paylinks', expense: 'expenses', transfer: 'payable', billcancel: 'payable' };
   var q = '', type = 'all', inner = 'journal', draft = null;
   function defaults(el) {
