@@ -354,12 +354,20 @@
       { cells: ['Money with no Cash or Bank account', '0', 'Money handled by hand that still reads Not classified.'] }]));
     el.appendChild(note('Drift 0.000 KWD. The journal refuses an entry whose debits and credits disagree, so the trial balance always agrees with itself.'));
   }
+  var settleGw = 'Payzah';
   function ledgerSettlements(el) {
     el.appendChild(card([h('p', { style: 'margin:0 0 8px' }, [h('strong', { text: 'A settlement is a gateway’s transfer to the bank. ' }), 'It is recorded in Payment links with “Mark payout received”; the difference from the estimated fees is booked to Payment gateway fees (5200). This list only shows them.'])]));
-    el.appendChild(h('div', { class: 'an-filters' }, [lab('GATEWAY', sel(['Payzah', 'Deema'], 'Payzah', 'stGw'))]));
+    el.appendChild(h('div', { class: 'an-filters' }, [lab('GATEWAY', sel(['Payzah', 'Deema'], settleGw, 'stGw', function (v) { settleGw = v; S.emit(); }))]));
     var seen = {}, rows = [];
-    S.links.forEach(function (p) { if (p.ePayout && !seen[p.ePayout]) { seen[p.ePayout] = 1; var e = S.entry(p.ePayout); rows.push([e.date, e.src.label, 'Booked', money(e.lines[0].dr)]); } });
-    if (!rows.length) el.appendChild(h('div', { class: 'an-keep', style: 'text-align:center' }, [h('strong', { text: 'No Payzah settlements yet' })]));
+    S.links.forEach(function (p) {
+      if (!p.ePayout || seen[p.ePayout]) return;
+      if ((p.gw || 'Payzah') !== settleGw) return;
+      seen[p.ePayout] = 1;
+      var e = S.entry(p.ePayout);
+      if (!e || e.void) return;
+      rows.push([e.date, e.src.label, 'Booked', money(e.lines[0].dr)]);
+    });
+    if (!rows.length) el.appendChild(h('div', { class: 'an-keep', style: 'text-align:center' }, [h('strong', { text: 'No ' + settleGw + ' settlements yet' })]));
     else el.appendChild(tbl('anSettle', ['Date', 'Payout', 'Status', 'Into the bank (KWD)'], rows.map(function (r) { return { cells: r }; })));
   }
   var ACTIONS = ['All actions', 'Class changed', 'Entry changed', 'Entry voided', 'Entry recorded', 'Entry back to review', 'Teacher rate changed', 'Month closed', 'Journal entry posted', 'Journal entry reversed', 'Money account changed', 'Settlement recorded', 'Credit applied to a class', 'Payment kept as credit'];
@@ -734,18 +742,27 @@
   // 8. Refunds
   defReport('Refunds', 'period', function (el) {
     el.appendChild(header('Refunds', repFrom + ' to ' + repTo));
+    // Owner (2026-12-26): only money actually given back. Hours instead, credit kept
+    // on the account and money Jam3ah kept are not refunds and are not here.
     var rows = [];
-    liveEntries().filter(function (e) { return inRange(e, repFrom, repTo) && e.lines.some(function (l) { return l.acct === A.refrev; }); }).forEach(function (e) {
-      var v = 0; e.lines.forEach(function (l) { if (l.acct === A.refrev) v += l.cr; });
-      var fromCredit = e.memo.indexOf('refund') >= 0 ? 'Reversed income' : 'Student credit';
-      rows.push({ cells: [e.date, e.memo, personOf(e) || '—', fromCredit, money(v)] });
+    function add(date, what, who, from, amt) {
+      if (!inRange({ date: date }, repFrom, repTo)) return;
+      rows.push({ cells: [date, what, who || '—', from, money(amt)] });
+    }
+    (S.refunds || []).forEach(function (r) {
+      if (!r.entry) return;
+      add(r.date, r.reason || 'Refund', r.customer, 'Student credit', r.amount);
     });
-    S.lectures.filter(function (l) { return l.status === 'Cancelled' && l.cancelMoney && l.cancelAmount; }).forEach(function (l) {
-      if (!inRange({ date: l.cancelAt || S.TODAY }, repFrom, repTo)) return;
-      rows.push({ cells: [l.cancelAt || S.TODAY, 'Class #' + l.n + ' cancelled — ' + l.cancelMoney, l.student, l.cancelMoney === 'refund' ? 'Reversed income' : 'Student credit', money(l.cancelAmount)] });
+    (S.links || []).forEach(function (p) {
+      (p.refunds || []).forEach(function (x) {
+        add(x.date || p.date, 'Refund on ' + p.id, p.customer, p.gw || 'Payzah', x.a);
+      });
+    });
+    S.lectures.filter(function (l) { return l.status === 'Cancelled' && l.cancelMoney === 'refund' && l.cancelEntry; }).forEach(function (l) {
+      add(l.cancelAt || l.date, 'Class #' + l.n + ' cancelled — money back', l.student, 'Student credit', l.cancelAmount || 0);
     });
     el.appendChild(tbl('anRefunds', ['Date', 'Refund', 'Student', 'Came from', 'Amount (KWD)'], rows));
-    el.appendChild(note('The refunds of the period and what each one took: money the student held as credit, or income given back. A cancelled class’s money decision is listed the way it was settled.'));
+    el.appendChild(note('Only money given back to a student, and only once it has an entry. Hours instead, credit left on the account and money Jam3ah kept are not refunds.'));
   });
   // 9. Student balances
   defReport('Student balances', 'asof', function (el) {
