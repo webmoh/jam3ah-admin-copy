@@ -354,7 +354,7 @@
  guardSubmit(host);
  }
  if (isNewForm()) {
- ['apptQuoteLine', 'apptChargeToggle', 'apptCustomWrap', 'apptDiscountWrap', 'apptBalanceChip', 'apptGrantField', 'apptCollectToggle', 'apptCreditBox', 'apptLinkOpts', 'apptWhoPaysField', 'apptSplitCheck', 'apptSplitWrap', 'apptDeemaWrap', 'apptMoneyAcctField', 'apptProofWrap'].forEach(function (id) {
+ ['apptQuoteLine', 'apptChargeToggle', 'apptCustomWrap', 'apptDiscountWrap', 'apptBalanceChip', 'apptGrantField', 'apptCollectToggle', 'apptCreditBox', 'apptLinkOpts', 'apptWhoPaysField', 'apptSplitCheck', 'apptSplitWrap', 'apptDeemaWrap', 'apptProofWrap'].forEach(function (id) {
  var el = document.getElementById(id);
  if (el && el.style.display !== 'none') el.style.display = 'none';
  });
