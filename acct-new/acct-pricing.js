@@ -7,7 +7,7 @@
    this page is the only place the class form and the payment link form read their
    prices from. No separate Subscriptions page. Fake numbers, no API calls. */
 (function () {
-  var J = window.JamAcctNew, S = J.store, U = J.util, h = U.h, r3 = U.r3;
+  var J = window.JamAcctNew, S = J.store, U = J.util, h = U.h, r3 = U.r3, money = U.money;
   var draft = null, bDraft = null, discDraft = null;
 
   function sel(opts, v, id, onchange) {
