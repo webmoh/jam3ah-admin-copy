@@ -24,7 +24,9 @@
         '.jm-ca-btn.danger{border-color:rgba(239,65,54,.4);background:rgba(239,65,54,.12);color:#F87171}',
         '.jm-ca-btn.primary{border-color:rgba(123,128,212,.5);background:rgba(123,128,212,.18);color:#DCDDFF}',
         '.jm-ca-hidden{display:none !important}',
-        '.jm-ca-note{font-size:.74rem;color:#636D8C;margin:6px 0 0}'
+        '.jm-ca-note{font-size:.74rem;color:#636D8C;margin:6px 0 0}',
+        '.jm-ca-lock{font-size:.76rem;color:#FBBF24;margin:0 0 8px}',
+        '.jm-ca-btn[disabled]{opacity:.45;cursor:not-allowed}'
     ].join('\n');
     var st = document.createElement('style');
     st.textContent = CSS;
@@ -35,6 +37,11 @@
     function money(n) { return Number(n).toFixed(3); }
     function h1(n) { return Number(n).toFixed(1); }
     function r3(n) { return Math.round((+n || 0) * 1000) / 1000; }
+
+    // The owner's lock rule: once a class is worked on in Accounting (Teacher,
+    // Student or Ignore), nothing on the appointment may change it until that work
+    // is undone in Lectures.
+    function locked(l) { return !!(l.rec.teacher || l.rec.student || l.rec.ignore); }
 
     function detailId() {
         var m = document.getElementById('apptDetailModal');
@@ -202,16 +209,26 @@
         if (l.cancelMoney) line.appendChild(badge(LABEL[l.cancelMoney] + (l.cancelMoney !== 'hours' ? ' ' + money(l.cancelAmount != null ? l.cancelAmount : s.paidAmountOf(l)) : ''), 'bad'));
         if (l.extraMin) line.appendChild(badge('+' + l.extraMin + ' min' + (l.extraCharge > 0 ? ' · ' + money(l.extraCharge) : ''), 'sched'));
         host.appendChild(line);
+        var lock = locked(l);
+        if (lock) {
+            host.appendChild(el('p', { class: 'jm-ca-lock', text: 'Locked from Accounting — class #' + l.n + ' is already worked on in Lectures. Press Undo or Ignore there first.' }));
+        }
         var acts = el('div', { class: 'jm-ca-actions' });
+        var lockTitle = 'Locked from Accounting: undo the work on class #' + l.n + ' in Lectures first';
+        function mk(cls, text, fn) {
+            var b = el('button', { class: 'jm-ca-btn ' + cls, type: 'button', text: text, onclick: fn });
+            if (lock) { b.disabled = true; b.title = lockTitle; }
+            return b;
+        }
         if (l.status === 'Scheduled') {
-            acts.appendChild(el('button', { class: 'jm-ca-btn danger', type: 'button', text: 'Cancel', onclick: function () { cancelModal(l, false); } }));
-            acts.appendChild(el('button', { class: 'jm-ca-btn', type: 'button', text: 'No-show', onclick: function () { cancelModal(l, true); } }));
+            acts.appendChild(mk('danger', 'Cancel', function () { cancelModal(l, false); }));
+            acts.appendChild(mk('', 'No-show', function () { cancelModal(l, true); }));
         }
         if (l.status === 'Scheduled' || l.status === 'Completed') {
-            acts.appendChild(el('button', { class: 'jm-ca-btn primary', type: 'button', text: '+ Extra time', onclick: function () { extraModal(l); } }));
+            acts.appendChild(mk('primary', '+ Extra time', function () { extraModal(l); }));
         }
         if (l.status === 'Cancelled') {
-            acts.appendChild(el('button', { class: 'jm-ca-btn', type: 'button', text: 'Undo cancel', onclick: function () { s.undoCancel(l.n); J().toast('Class #' + l.n + ' is back'); s.emit(); } }));
+            acts.appendChild(mk('', 'Undo cancel', function () { s.undoCancel(l.n); J().toast('Class #' + l.n + ' is back'); s.emit(); }));
         }
         host.appendChild(acts);
         host.appendChild(el('p', { class: 'jm-ca-note', text: 'No hours leave the balance for a cancelled class or a no-show, and the teacher is not paid. The money of a paid class is settled here, and Lectures shows the result.' }));
