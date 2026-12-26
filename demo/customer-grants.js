@@ -155,7 +155,9 @@
     // (manual pp. 473-475): a bundle (with optional extra hours), a top-up of a
     // bundle the student already holds at that bundle's price per hour (p.474),
     // or a manual credit of hours with no bundle at all. A paid grant writes the
-    // money into Accounting → Entries; a free one writes nothing (p.473).
+    // money into Accounting → Entries. A free one is not silent: it is a 100%
+    // discount, so the books carry Dr 4800 Discounts / Cr 2100 Student credit
+    // for what the hours are worth (owner 2026-12-26).
     function grantModal(id) {
         var bundles = bundleList();
         var cust = nameOf(id);
@@ -224,6 +226,8 @@
             if (paid && how === 'deema' && !q('deema').value.trim()) { alert('Type the Deema order number.'); return false; }
             if (paid && how === 'receipt' && !q('proof').value.trim()) { alert('Attach the receipt: type the proof file name.'); return false; }
             if (paid && !(price > 0)) { alert('Type what the student paid.'); return false; }
+            if (!paid && !(price > 0)) { alert('Type what these hours are worth. A free grant is booked as a 100% discount, so the books need its value.'); return false; }
+            var value = price > 0 ? price : 0;
             var g = {
                 id: 'S-' + (++seq), bundle: label, hours: hours, extra: extra,
                 paid: paid ? 'Paid' : 'Free', price: paid ? price : 0,
@@ -262,6 +266,14 @@
                     if (how === 'wamd' && q('wamd').value.trim()) memo += ' · Wamd ' + q('wamd').value.trim();
                     var eid = S2.postOp('topup', { type: 'link', ref: g.id, label: 'Grant ' + g.id }, new Date().toISOString().slice(0, 10), memo, [{ acct: acct, dr: price }, { acct: A.stud, cr: price }]);
                     g.entry = eid;
+                } else {
+                    var U2 = window.JamAcctNew.util, A2 = U2.A;
+                    var memoF = (mode === 'manual' ? 'Free manual credit — ' + h1(hours) + ' h'
+                        : (mode === 'topup' ? 'Free top-up — ' : 'Free bundle — ') + label + ' — ' + h1(hours) + ' h') +
+                        ' (' + cust + ') · 100% discount';
+                    g.value = value;
+                    var fid = S2.postOp('free_grant', { type: 'link', ref: g.id, label: 'Grant ' + g.id }, new Date().toISOString().slice(0, 10), memoF, [{ acct: A2.disc, dr: value }, { acct: A2.stud, cr: value }]);
+                    g.entry = fid;
                 }
             }
             repaint(id);
@@ -337,6 +349,14 @@
             if (S) {
                 S.moves = S.moves || [];
                 S.moves.push({ customer: nameOf(id), date: new Date().toISOString().slice(0, 10), what: 'Void — ' + g.bundle + ' — ' + h1(g.hours) + ' h', pool: poolKey(g.bundle), h: -g.hours, k: -g.price, kind: 'void', ref: g.id });
+                // A free grant that is voided takes its 100% discount back with it:
+                // no hours left on the balance means nothing left to discount.
+                if (g.paid === 'Free' && g.value > 0) {
+                    var U3 = window.JamAcctNew.util, A3 = U3.A;
+                    S2.postOp('free_grant', { type: 'link', ref: g.id, label: 'Grant ' + g.id }, new Date().toISOString().slice(0, 10),
+                        'Free grant ' + g.id + ' voided — discount reversed (' + nameOf(id) + ')',
+                        [{ acct: A3.stud, dr: g.value }, { acct: A3.disc, cr: g.value }]);
+                }
             }
             repaint(id);
         }, 'Void grant');
