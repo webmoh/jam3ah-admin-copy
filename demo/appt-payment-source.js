@@ -50,6 +50,29 @@
     }
 
     function money(n) { return Number(n).toFixed(3); }
+    function r2(n) { return Math.round(n * 100) / 100; }
+    function hoursNow() {
+        var d = document.getElementById('apptDuration');
+        if (!d) return 1;
+        var v = d.value;
+        if (/custom/i.test(v)) { var c = document.getElementById('apptDurationCustom'); var n = c ? parseFloat(c.value) : NaN; return n > 0 ? r2(n / 60) : 1; }
+        var m = parseFloat(v);
+        return m > 0 ? r2(m / 60) : 1;
+    }
+    function studentsNow() {
+        var out = [];
+        var first = studentFromForm();
+        if (first) out.push(first);
+        var rows = document.getElementById('apptExtraRows');
+        if (rows) {
+            [].forEach.call(rows.children, function (row, i) {
+                var inp = row.querySelector('input[type="text"], input:not([type])');
+                var nm = inp && inp.value ? inp.value.trim() : '';
+                out.push(nm || ('Student ' + (i + 2)));
+            });
+        }
+        return out;
+    }
     // Single hours: the first hour and each additional hour, straight from Pricing.
     function singlePrice(hours) {
         var s = S();
@@ -67,7 +90,10 @@
         host.className = 'jm-ps';
         host.id = 'jmPaySource';
         host.innerHTML =
-            '<h5>Payment source *</h5>' +
+            '<h5>Price per student *</h5>' +
+            '<p class="jm-ps-hint">Each student is charged on his own: his own price and his own discount. The class charge and the Jam3ah discount are gone.</p>' +
+            '<div id="jmPsRows"></div>' +
+            '<h5 style="margin-top:12px">Payment source *</h5>' +
             '<p class="jm-ps-hint">A class cannot be saved until it says how it is paid.</p>' +
             '<label class="jm-ps-opt"><input type="radio" name="jmPs" value="balance"> From balance — ' +
             '<select id="jmPsBalance" disabled></select></label>' +
@@ -112,6 +138,49 @@
         single.value = '__single';
         single.textContent = 'Single hours — ' + money(singlePrice(1)) + ' first hour, ' + money(singlePrice(2) - singlePrice(1)) + ' each additional';
         linkSel.appendChild(single);
+    }
+
+    function drawPrices(host) {
+        var box = host.querySelector('#jmPsRows');
+        if (!box) return;
+        var names = studentsNow();
+        var base = singlePrice(hoursNow());
+        if (!names.length) { box.innerHTML = '<p class="jm-ps-msg bad" style="margin:0">Pick the student first.</p>'; state.students = []; return; }
+        if (!state.students || state.students.length !== names.length) {
+            state.students = names.map(function (n, i) {
+                var old = (state.students || [])[i];
+                return { name: n, price: old && old.price != null ? old.price : base, disc: old ? old.disc : 0, discType: old ? old.discType : '%' };
+            });
+        } else { state.students.forEach(function (s, i) { s.name = names[i]; }); }
+        box.innerHTML = '';
+        state.students.forEach(function (s, i) {
+            var row = document.createElement('div');
+            row.style.cssText = 'display:flex;gap:8px;align-items:center;margin:4px 0;font-size:.8rem;color:#C7CCE0';
+            var nm = document.createElement('span'); nm.style.cssText = 'min-width:110px'; nm.textContent = s.name;
+            var pr = document.createElement('input');
+            pr.type = 'number'; pr.step = '0.001'; pr.min = '0'; pr.value = s.price;
+            pr.style.cssText = 'width:80px;background:#151A30;border:1px solid rgba(155,163,194,.2);color:#F1F3F9;border-radius:6px;padding:4px 6px';
+            pr.addEventListener('input', function () { s.price = parseFloat(pr.value) || 0; paintNet(); });
+            var dt = document.createElement('select');
+            dt.style.cssText = 'background:#151A30;border:1px solid rgba(155,163,194,.2);color:#F1F3F9;border-radius:6px;padding:4px 6px';
+            ['%', 'KWD'].forEach(function (x) { var o = document.createElement('option'); o.value = x; o.textContent = x; if (x === s.discType) o.selected = true; dt.appendChild(o); });
+            dt.addEventListener('change', function () { s.discType = dt.value; paintNet(); });
+            var dv = document.createElement('input');
+            dv.type = 'number'; dv.step = '0.001'; dv.min = '0'; dv.value = s.disc || '';
+            dv.style.cssText = 'width:70px;background:#151A30;border:1px solid rgba(155,163,194,.2);color:#F1F3F9;border-radius:6px;padding:4px 6px';
+            dv.addEventListener('input', function () { s.disc = parseFloat(dv.value) || 0; paintNet(); });
+            var net = document.createElement('span'); net.setAttribute('data-net', String(i)); net.style.cssText = 'color:#4ADE80';
+            row.appendChild(nm); row.appendChild(pr); row.appendChild(dt); row.appendChild(dv); row.appendChild(net);
+            box.appendChild(row);
+        });
+        paintNet();
+        function paintNet() {
+            state.students.forEach(function (s, i) {
+                var off = s.discType === 'KWD' ? Math.min(s.disc || 0, s.price) : (s.price * (s.disc || 0) / 100);
+                var el = box.querySelector('[data-net="' + i + '"]');
+                if (el) el.textContent = money(s.price - off) + ' KWD' + (off > 0 ? ' (−' + money(off) + ')' : '');
+            });
+        }
     }
 
     function setMsg(host) {
@@ -218,6 +287,13 @@
             var name = studentFromForm();
             if (name !== state.student) { refreshOptions(host); setMsg(host); singleRow(host); }
         }
+        if (isNewForm()) {
+            ['apptQuoteLine', 'apptChargeToggle', 'apptCustomWrap', 'apptDiscountWrap'].forEach(function (id) {
+                var el = document.getElementById(id);
+                if (el && el.style.display !== 'none') el.style.display = 'none';
+            });
+        }
+        if (host) drawPrices(host);
         var sb = document.getElementById('apptFormSubmit');
         if (sb) {
             var locked = !state.source && isNewForm();
@@ -238,6 +314,14 @@
                     b.payment_source = state.source;
                     b.payment_bundle = state.bundle;
                     if (state.bundle === '__single') { b.payment_hours = singleHours(); b.payment_amount = singlePrice(singleHours()); }
+                    b.payment_students = (state.students || []).map(function (s) {
+                        var off = s.discType === 'KWD' ? Math.min(s.disc || 0, s.price) : (s.price * (s.disc || 0) / 100);
+                        return { name: s.name, price: s.price, discount: s.disc || 0, discount_type: s.discType, net: Math.round((s.price - off) * 1000) / 1000 };
+                    });
+                    b.payment_total = Math.round((state.students || []).reduce(function (t, s) {
+                        var off = s.discType === 'KWD' ? Math.min(s.disc || 0, s.price) : (s.price * (s.disc || 0) / 100);
+                        return t + (s.price - off);
+                    }, 0) * 1000) / 1000;
                     init = Object.assign({}, init, { body: JSON.stringify(b) });
                 }
             } catch (e) {}
