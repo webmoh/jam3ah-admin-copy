@@ -61,6 +61,8 @@
         if (attrs) Object.keys(attrs).forEach(function (k) {
             if (k === 'text') e.textContent = attrs[k];
             else if (k === 'class') e.className = attrs[k];
+            else if (typeof attrs[k] === 'function') e[k] = attrs[k];
+            else if (attrs[k] === true) e.setAttribute(k, '');
             else e.setAttribute(k, attrs[k]);
         });
         (kids || []).forEach(function (k) { if (k) e.appendChild(k); });
