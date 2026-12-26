@@ -38,9 +38,9 @@
       var a = r3(parseFloat(amt.value));
       if (!(a > 0) || a > left + 0.0005) { err.textContent = 'Amount must be between 0.001 and ' + money(left); return false; }
       var src = { type: 'refund', ref: p.id, label: 'Refund (' + p.id + ')' };
-            var e1 = S.postOp('refund', src, S.TODAY, 'Refund to ' + p.customer, pkR.lines());
+            var e1 = S.post(src, S.TODAY, 'Refund to ' + p.customer, pkR.lines());
       var e2 = null;
-      if (completed.checked) e2 = S.postOp('refund_rev', src, S.TODAY, 'Revenue refund (' + p.customer + ')', pkV.lines());
+      if (completed.checked) e2 = S.post(src, S.TODAY, 'Revenue refund (' + p.customer + ')', pkV.lines());
       p.refunded = r3(p.refunded + a); if (!p.payout) p.refUncl = r3((p.refUncl || 0) + a);
       (p.refunds = p.refunds || []).push({ a: a, e1: e1, e2: e2 });
       J.toast('Refund of ' + money(a) + ' booked'); S.emit();
@@ -62,7 +62,7 @@
       var g = r3(parseFloat(gross.value)); if (!cust.value.trim() || !(g > 0)) { err.textContent = 'Student and amount are required'; return false; }
       var f = S.fee('Wamd', 'Every payment', g), id = 'PL-W' + (S.links.length + 1);
       var p = { id: id, title: 'Wamd payment' + (ref.value ? ' / ' + ref.value : ''), customer: cust.value.trim(), purpose: 'Custom', amount: g, status: 'Paid', gw: 'Wamd', method: 'Every payment', date: date.value, payout: true, refunded: 0, manual: true };
-      p.eCollect = S.postOp('wamd', { type: 'wamd', ref: id, label: 'Wamd payment ' + id }, date.value, 'Wamd payment from ' + p.customer, pk.lines());
+      p.eCollect = S.post({ type: 'wamd', ref: id, label: 'Wamd payment ' + id }, date.value, 'Wamd payment from ' + p.customer, pk.lines());
       S.links.unshift(p); J.toast('Wamd payment added'); S.emit();
     } }]);
   }
@@ -118,7 +118,7 @@
       var ps = sel(); if (!ps.length) { err.textContent = 'Select at least one link'; return false; }
       var gross = 0; ps.forEach(function (p) { gross += r3(p.amount - (p.refUncl || 0)); }); gross = r3(gross); var got = r3(parseFloat(recv.value));
       if (!(got > 0) || got > gross) { err.textContent = 'Received must be above 0 and not above ' + money(gross); return false; }
-      var id = S.postOp('payout_' + gw.value, { type: 'payout', ref: ps.map(function (p) { return p.id; }).join(','), label: 'Payout (' + ps.map(function (p) { return p.id; }).join(', ') + ')' }, date.value, gw.value + ' payout received',
+      var id = S.post({ type: 'payout', ref: ps.map(function (p) { return p.id; }).join(','), label: 'Payout (' + ps.map(function (p) { return p.id; }).join(', ') + ')' }, date.value, gw.value + ' payout received',
         pk.lines());
       ps.forEach(function (p) { p.payout = true; p.ePayout = id; });
       J.toast('Payout recorded, bank +' + money(got)); S.emit();
@@ -179,6 +179,13 @@
       else perH.textContent = purpose.value === 'Extra time' ? 'The amount is typed here; the class price per extra hour is on Pricing.' : 'Type the amount.';
     }
     purpose.addEventListener('change', sync); bundle.addEventListener('change', sync); sync();
+    var updateExpiryBtn = h('button', { class: 'an-btn small', text: 'Update expiry', onclick: function () {
+      var v = parseInt(expirySel.value, 10);
+      if (!v) { p.expiryNever = true; p.expires = null; }
+      else { var d = new Date(S.TODAY + 'T12:00:00'); d.setDate(d.getDate() + v); p.expires = d.toISOString().slice(0, 10); p.expiryNever = false; }
+      expiryHint.textContent = 'Counted from now — currently expires ' + expiresOf() + '.';
+      J.toast('Expiry updated'); S.emit();
+    } });
     var body = h('div', {}, [h('p', { class: 'an-note', text: 'Prices come from Pricing, nowhere else. A bundle link grants its hours when it is paid; the class then takes them when it is done.' }),
       h('div', { class: 'an-field' }, [h('label', { text: 'What is it for?' }), purpose]), bundleRow, perH,
       h('div', { class: 'an-field' }, [h('label', { text: 'Student' }), cust]),
@@ -232,11 +239,16 @@
       if (p.status === 'Active') acts.appendChild(h('button', { class: 'an-btn small danger', 'data-act': 'cancel', 'data-link': p.id, text: 'Cancel', onclick: function () { cancelModal(p); } }));
       if (p.status === 'Paid') acts.appendChild(h('button', { class: 'an-btn small', 'data-act': 'refund', 'data-link': p.id, disabled: p.refunded >= p.amount, text: 'Refund', onclick: function () { refundModal(p); } }));
       if (p.manual) acts.appendChild(h('button', { class: 'an-btn small danger', 'data-act': 'undo-wamd', text: 'Undo', onclick: function () { undoWamd(p); } }));
-      tb.appendChild(h('tr', { 'data-link': p.id }, [
+      var rowEl = h('tr', { 'data-link': p.id, style: 'cursor:pointer' }, [
         h('td', { class: 'an-nowrap', text: p.date }), h('td', {}, [h('strong', { text: p.title }), h('div', { class: 'an-hint', text: p.id })]), h('td', { class: 'an-num', text: money(p.amount) + ' KWD' }), h('td', { text: p.customer }),
         h('td', {}, [h('div', { text: p.purpose }), h('div', { class: 'an-hint', text: p.purpose === 'Extra time' ? '+60 min' : (p.gw || '') })]),
         h('td', {}, [h('span', { class: 'an-badge ' + cls, text: p.status }), p.part ? h('span', { class: 'an-badge info', style: 'margin-left:4px', text: p.part }) : null, ' ', p.status === 'Paid' ? h('span', { class: 'an-badge ' + (p.payout ? 'ok' : 'warn'), text: p.payout ? 'In bank' : 'Waiting for payout' }) : null]),
-        h('td', { text: p.by || 'Staff A' }), h('td', { class: 'an-num', text: p.refunded ? money(p.refunded) : '-' }), h('td', {}, [acts])]));
+        h('td', { text: p.by || 'Staff A' }), h('td', { class: 'an-num', text: p.refunded ? money(p.refunded) : '-' }), h('td', {}, [acts])]);
+      rowEl.addEventListener('click', function (e) {
+        if (e.target && e.target.closest && e.target.closest('button')) return;
+        linkDetail(p);
+      });
+      tb.appendChild(rowEl);
     });
     el.appendChild(h('div', { class: 'an-tablewrap' }, [h('table', { class: 'an-table', id: 'anLinks' }, [h('thead', {}, [h('tr', {}, ['DATE', 'TITLE', 'AMOUNT', 'CUSTOMER', 'PURPOSE', 'STATUS', 'BY', 'REFUNDED (NEW)', ''].map(function (t, i) { return h('th', { class: i === 2 || i === 7 ? 'an-num' : '', text: t }); }))]), tb])]));
 
@@ -249,6 +261,58 @@
     items.forEach(function (i) { card.appendChild(h('div', { class: 'an-btnrow', style: 'margin:4px 0' }, [h('span', { class: 'an-badge', text: i.k }), h('span', { text: i.t }), h('button', { class: 'an-btn small danger', 'data-act': 'undo-money', text: 'Undo', onclick: i.f })])); });
     el.appendChild(card);
   }
+  // The row detail, section for section what the live panel shows when a payment
+  // link row is opened there: TITLE, AMOUNT, PURPOSE, CUSTOMER, LINK, EXPIRES,
+  // ATTEMPTS, CREATED, the "cannot be changed" note, SEND IT TO THE CUSTOMER,
+  // Re-issue / Cancel, CHANGE EXPIRY, INTERNAL NOTE, PAYMENT ATTEMPTS, ACTIVITY.
+  function linkDetail(p) {
+    function row(label, value) {
+      return h('div', { class: 'an-field' }, [h('label', { text: label }), h('div', { text: value })]);
+    }
+    function expiresOf() {
+      if (p.expires) return p.expires;
+      if (p.expiryNever) return 'Never';
+      var d = new Date((p.date || S.TODAY) + 'T12:00:00');
+      d.setDate(d.getDate() + 30);
+      return d.toISOString().slice(0, 10);
+    }
+    var linkUrl = 'https://my.jam3ah.net/pay/' + (p.id || '').replace(/[^A-Za-z0-9]/g, '');
+    var attempts = p.attempts || 0;
+    var copyBtn = h('button', { class: 'an-btn small', text: 'Copy', onclick: function () {
+      try { navigator.clipboard.writeText(linkUrl); J.toast('Link copied'); } catch (e) { J.toast(linkUrl); }
+    } });
+    var note = h('textarea', { class: 'an-input', style: 'width:100%;min-height:56px', text: p.note || '' });
+    var expirySel = h('select', { class: 'an-select' }, [['7', 'In 7 days'], ['30', 'In 30 days'], ['90', 'In 90 days'], ['0', 'Never']].map(function (o) { return h('option', { text: o[1], value: o[0] }); }));
+    var expiryHint = h('p', { class: 'an-hint', text: 'Counted from now — currently expires ' + expiresOf() + '.' });
+    var body = h('div', {}, [
+      h('div', { class: 'an-field' }, [h('label', { text: 'TITLE' }), h('div', {}, [h('strong', { text: p.title }), h('span', { class: 'an-badge ' + (p.status === 'Paid' ? 'ok' : p.status === 'Active' ? 'info' : 'bad'), style: 'margin-left:8px', text: p.status })])]),
+      row('AMOUNT', money(p.amount) + ' KWD'),
+      row('PURPOSE', p.purpose + (p.gw ? ' — ' + p.gw : '') + (p.lec ? ' · class #' + p.lec : '')),
+      row('CUSTOMER', p.customer),
+      h('div', { class: 'an-field' }, [h('label', { text: 'LINK' }), h('div', { class: 'an-btnrow', style: 'align-items:center' }, [h('span', { class: 'an-mono', text: linkUrl }), copyBtn])]),
+      row('EXPIRES', expiresOf()),
+      row('ATTEMPTS', String(attempts)),
+      row('CREATED', (p.by || 'Staff A') + ' · ' + p.date),
+      h('p', { class: 'an-note', text: 'The title and amount can’t be changed — re-issue the link (or cancel it and create a new one) instead.' }),
+      h('div', { class: 'an-field' }, [h('label', { text: 'SEND IT TO THE CUSTOMER' }), h('div', { class: 'an-btnrow' }, [
+        h('button', { class: 'an-btn small', text: '💬 English', onclick: function () { J.toast('Opens WhatsApp with the English message'); } }),
+        h('button', { class: 'an-btn small', text: '💬 العربية', onclick: function () { J.toast('Opens WhatsApp with the Arabic message'); } }),
+        h('button', { class: 'an-btn small', text: 'Re-issue link', onclick: function () { J.toast('Demo: a re-issued link replaces this one'); } }),
+        p.status === 'Active' ? h('button', { class: 'an-btn small danger', text: 'Cancel link', onclick: function () { closeDetail(); cancelModal(p); } }) : null])]),
+      h('div', { class: 'an-field' }, [h('label', { text: 'CHANGE EXPIRY' }), h('div', { class: 'an-btnrow', style: 'align-items:center' }, [expirySel, updateExpiryBtn]), expiryHint]),
+      h('div', { class: 'an-field' }, [h('label', { text: 'INTERNAL NOTE' }), note,
+        h('button', { class: 'an-btn small', style: 'margin-top:6px', text: 'Save note', onclick: function () { p.note = note.value; J.toast('Note saved'); S.emit(); } })]),
+      h('div', { class: 'an-field' }, [h('label', { text: 'PAYMENT ATTEMPTS' }),
+        attempts ? h('div', { text: attempts + ' attempt(s)' }) : h('p', { class: 'an-hint', text: 'No payment attempts yet — nobody has pressed “Pay now” on the link.' })]),
+      h('div', { class: 'an-field' }, [h('label', { text: 'ACTIVITY' }),
+        h('div', {}, [h('div', { class: 'an-hint', text: '💳 ' + (p.by || 'Staff A') + ' · ' + p.date }),
+          h('div', { text: 'Payment link created — ' + p.title + ', ' + money(p.amount) + ' KWD' })].concat((p.refunds || []).map(function (r) {
+            return h('div', { text: '↩ Refund ' + money(r.a) + ' KWD' });
+          })).concat(p.payout ? [h('div', { text: '🏦 Payout received — in the bank' })] : []))])
+    ]);
+    var closeDetail = J.modal('Payment link ' + p.id, body, [{ label: 'Close' }]);
+  }
+
   J.register('paylinks', { label: 'Payment links', tag: 'AS IS + 3 buttons', render: render });
 })();
 
