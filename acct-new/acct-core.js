@@ -320,6 +320,32 @@
   };
   store.loadCustomOps();
 
+  // Owner (2026-12-26): an automatic operation can carry extra lines of the owner's
+  // own. Their amount is a PERCENTAGE of the entry (the default) or a fixed figure,
+  // and the biggest line on the other side absorbs them so the entry always balances.
+  store.defExtra = {};
+  try { store.defExtra = JSON.parse(localStorage.getItem('jmDefExtras') || '{}') || {}; } catch (e) { store.defExtra = {}; }
+  store.saveDefExtras = function () { try { localStorage.setItem('jmDefExtras', JSON.stringify(store.defExtra)); } catch (e) {} };
+  store.postOp = function (key, src, date, memo, lines) {
+    var out = lines.map(function (l) { return { acct: l.acct, dr: l.dr || 0, cr: l.cr || 0 }; });
+    var ex = (store.defExtra[key] || []).filter(function (x) { return x && x.acct && x.value != null; });
+    if (ex.length) {
+      var base = 0;
+      out.forEach(function (l) { base += (l.dr || 0); });
+      ex.forEach(function (x) {
+        var amt = x.type === 'fixed' ? r3(Number(x.value) || 0) : r3(base * (Number(x.value) || 0) / 100);
+        if (!(amt > 0)) return;
+        var other = x.side === 'Dr' ? 'cr' : 'dr';
+        var best = null;
+        out.forEach(function (l) { if ((l[other] || 0) > 0 && (!best || l[other] > best[other])) best = l; });
+        if (!best) return;
+        out.push(x.side === 'Dr' ? { acct: x.acct, dr: amt, cr: 0 } : { acct: x.acct, dr: 0, cr: amt });
+        best[other] = r3(best[other] + amt);
+      });
+    }
+    return store.post(src, date, memo, out);
+  };
+
   // lectures
   function lec(n, o) { o.n = n; o.rec = { teacher: null, student: null, ignore: false }; store.lectures.push(o); return o; }
   lec(3001, { student: 'Student A', teacher: 'Teacher One', tid: 't1', date: '2026-11-24', time: '18:00', g: 1, hours: 1, status: 'Completed', pay: 'Paid 17.000', disc: 0 });
@@ -486,7 +512,7 @@
         if (s.entry) return;
         var c = store.chargeFor(s);
         if (c.gross <= 0) return;
-        s.entry = store.post({ type: 'lecture', ref: l.n, label: 'Lectures #' + l.n }, l.date, 'Class #' + l.n + ' revenue — ' + s.name,
+        s.entry = store.postOp('student', { type: 'lecture', ref: l.n, label: 'Lectures #' + l.n }, l.date, 'Class #' + l.n + ' revenue — ' + s.name,
           [{ acct: A.stud, dr: c.net }, { acct: A.disc, dr: c.off }, { acct: A.rev, cr: c.gross }]);
         if (i === 0) l.rec.student = s.entry;
         posted++;
@@ -498,7 +524,7 @@
     // completed classes at his rate, so the Teacher button is pressed at the same
     // moment the class completes. A teacher with no rate is left unpriced.
     if (!l.rec.teacher && !l.rec.ignore && l.tamt > 0) {
-      var tb = store.post({ type: 'lecture', ref: l.n, label: 'Lectures #' + l.n }, l.date, 'Class #' + l.n + ' teacher bill (' + l.teacher + ')',
+      var tb = store.postOp('teacher', { type: 'lecture', ref: l.n, label: 'Lectures #' + l.n }, l.date, 'Class #' + l.n + ' teacher bill (' + l.teacher + ')',
         [{ acct: A.tcost, dr: l.tamt }, { acct: A.tpay, cr: l.tamt }]);
       l.rec.teacher = tb;
       l.autoTeacher = true;
@@ -551,7 +577,7 @@
     p.status = 'Paid';
     var creditAcct = p.extra ? (store.def.extra_link[1] || A.rev) : A.stud;
     var debitAcct = p.extra ? (store.def.extra_link[0] || A.payzah) : null;
-    p.eCollect = store.post({ type: 'link', ref: p.id, label: 'Payment link ' + p.id }, p.date, 'Link ' + p.id + ' paid (' + p.gw + ')' + (p.extra ? ' — extra time' : ''), [{ acct: (p.extra ? debitAcct : up), dr: p.amount }, { acct: creditAcct, cr: p.amount }]);
+    p.eCollect = store.postOp(p.extra ? 'extra_link' : ('link_' + (p.gw || 'Payzah')), { type: 'link', ref: p.id, label: 'Payment link ' + p.id }, p.date, 'Link ' + p.id + ' paid (' + p.gw + ')' + (p.extra ? ' — extra time' : ''), [{ acct: (p.extra ? debitAcct : up), dr: p.amount }, { acct: creditAcct, cr: p.amount }]);
     res.entry = p.eCollect;
     // A link for extra time pays for the minutes only (manual p.206).
     if (p.extra) { res.extra = true; return res; }
@@ -568,7 +594,7 @@
     l.grant = res.granted ? res.granted.id : null;
     if (!l.rec.student && !l.imported && l.price > 0) {
       var n = r3(l.price * (1 - (l.disc || 0) / 100)), d = r3(l.price - n);
-      l.rec.student = store.post({ type: 'lecture', ref: l.n, label: 'Lectures #' + l.n }, l.date, 'Class #' + l.n + ' revenue (' + l.student + ')',
+      l.rec.student = store.postOp('student', { type: 'lecture', ref: l.n, label: 'Lectures #' + l.n }, l.date, 'Class #' + l.n + ' revenue (' + l.student + ')',
         [{ acct: A.stud, dr: n }, { acct: A.disc, dr: d }, { acct: A.rev, cr: l.price }]);
       l.rec.autoStudent = true;
       res.student = l.rec.student;
@@ -625,7 +651,7 @@
       // hand; it defaults to the class's own teacher amount.
       var tAmt = (opts.teacherAmount != null && opts.teacherAmount >= 0) ? r3(opts.teacherAmount) : r3(l.tamt || 0);
       if (tAmt > 0) {
-        var tid = store.post({ type: 'lecture', ref: n, label: 'Lectures #' + n }, l.date, 'Class #' + n + ' teacher bill (' + l.teacher + ')',
+        var tid = store.postOp('teacher', { type: 'lecture', ref: n, label: 'Lectures #' + n }, l.date, 'Class #' + n + ' teacher bill (' + l.teacher + ')',
           [{ acct: A.tcost, dr: tAmt }, { acct: A.tpay, cr: tAmt }]);
         l.rec.teacher = tid;
         l.cancelTeacherAmount = tAmt;
@@ -661,10 +687,10 @@
       // Any other answer: the hours the link granted go with the money.
       if (l.grant) res.voided = store.voidGrant(l.grant, 'Class #' + l.n + ' cancelled');
       if (choice === 'refund') {
-        res.entry = store.post({ type: 'lecture', ref: l.n, label: 'Lectures #' + l.n }, TODAY, 'Class #' + l.n + ' cancelled — refund ' + money(give) + ' (' + l.student + ')' + (give < paid ? ' of ' + money(paid) : ''),
+        res.entry = store.postOp('refund_rev', { type: 'lecture', ref: l.n, label: 'Lectures #' + l.n }, TODAY, 'Class #' + l.n + ' cancelled — refund ' + money(give) + ' (' + l.student + ')' + (give < paid ? ' of ' + money(paid) : ''),
           [{ acct: store.def.refund_rev[0], dr: give }, { acct: store.def.refund_rev[1], cr: give }]);
       } else if (choice === 'keep') {
-        res.entry = store.post({ type: 'lecture', ref: l.n, label: 'Lectures #' + l.n }, TODAY, 'Class #' + l.n + ' cancelled — money kept (' + l.student + ')',
+        res.entry = store.postOp('cancel_kept', { type: 'lecture', ref: l.n, label: 'Lectures #' + l.n }, TODAY, 'Class #' + l.n + ' cancelled — money kept (' + l.student + ')',
           [{ acct: store.def.cancel_kept[0], dr: paid }, { acct: store.def.cancel_kept[1], cr: paid }]);
       }
       // 'credit' writes nothing: the money stays on the student's account.
@@ -729,7 +755,7 @@
     } else if (o.amount > 0) {
       var acct = o.mode === 'deema' ? A.deema : (o.mode === 'wamd' ? A.bank : (o.into === 'Bank' ? A.bank : A.cash));
       var memo = 'Class #' + n + ' extra time ' + min + ' min (' + (o.mode === 'deema' ? 'Deema ' + (o.ref || '') : o.mode === 'wamd' ? 'Wamd' + (o.ref ? ' ' + o.ref : '') : (o.into || 'Cash')) + ')';
-      res.entry = store.post({ type: 'lecture', ref: n, label: 'Lectures #' + n }, TODAY, memo, [{ acct: store.def.extra_cash[0] || acct, dr: o.amount }, { acct: store.def.extra_cash[1] || A.rev, cr: o.amount }]);
+      res.entry = store.postOp('extra_cash', { type: 'lecture', ref: n, label: 'Lectures #' + n }, TODAY, memo, [{ acct: store.def.extra_cash[0] || acct, dr: o.amount }, { acct: store.def.extra_cash[1] || A.rev, cr: o.amount }]);
       l.extraCharge = r3((l.extraCharge || 0) + o.amount);
       l.extraProof = o.proof || null;
     }
