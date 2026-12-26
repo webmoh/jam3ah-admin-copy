@@ -167,7 +167,7 @@
   lec(3006, { student: 'Student F', teacher: 'Teacher One', tid: 't1', date: '2026-11-28', time: '21:00', g: 1, hours: 1, status: 'Cancelled', pay: '-', disc: 0 });
   lec(3007, { student: 'Student G', teacher: 'Teacher Two', tid: 't2', date: '2026-07-09', time: '18:00', g: 1, hours: 2, status: 'Completed', pay: 'No money', disc: 0, imported: true });
   var done = lec(3000, { student: 'Student H', teacher: 'Teacher Two', tid: 't2', date: '2026-11-22', time: '19:00', g: 1, hours: 1, status: 'Completed', pay: 'Paid 17.000', disc: 0 });
-  lec(3008, { student: 'Student A', teacher: 'Teacher Four', tid: 't4', date: '2026-12-02', time: '17:30', g: 1, hours: 2, bundle: 'Package Focus', status: 'Scheduled', pay: 'Unpaid', disc: 0 });
+  lec(3008, { student: 'Student A', teacher: 'Teacher Four', tid: 't4', date: '2026-12-02', time: '17:30', g: 1, hours: 2, bundle: 'Package Focus', status: 'Completed', pay: 'Unpaid', disc: 0 });
   store.lectures.forEach(function (l) {
     l.price = store.classPrice(l.g, l.hours);
     var b = store.teacherBasis(l.tid, l.hours, l.bundle);
