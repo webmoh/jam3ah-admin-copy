@@ -80,7 +80,8 @@
   function acctOf(k) { return S.coa.filter(function (c) { return c.full === k || c.code === k; })[0] || null; }
   function isDrType(t) { return t === 'Asset' || t === 'Expense'; }
   function isDrAcct(a) { return isDrType(a.type) || a.code === '4800' || a.code === '4900'; }
-  function liveEntries() { return S.entries.filter(function (e) { return !e.void; }); }
+  // Owner (2026-12-26): a draft (To review) is not in any balance or report.
+  function liveEntries() { return S.entries.filter(function (e) { return !e.void && e.state === 'recorded'; }); }
   function inRange(e, from, to) { return (!from || e.date >= from) && (!to || e.date <= to); }
   function kindOf(e) {
     if (e.manual) return 'Manual';
@@ -601,8 +602,11 @@
       if (r.acct.type === 'Expense') mvNet -= r.mv;
     });
     mvNet = r3(mvNet);
+    var allDr = 0, allCr = 0;
+    liveEntries().forEach(function (e) { e.lines.forEach(function (l) { allDr += l.dr; allCr += l.cr; }); });
+    allDr = r3(allDr); allCr = r3(allCr);
     el.appendChild(checksEl([{ what: 'The net profit agrees with the revenue and expense accounts’ movement', detail: 'P&L ' + money(pl) + ' · movement ' + money(mvNet), ok: Math.abs(pl - mvNet) < 0.0005 },
-      { what: 'The books refuse an unbalanced entry', detail: 'kept by the books themselves', ok: true }]));
+      { what: 'Every recorded entry balances: its debits equal its credits', detail: 'Dr ' + money(allDr) + ' · Cr ' + money(allCr), ok: Math.abs(allDr - allCr) < 0.0005 }]));
   });
   // 2. Balance sheet
   defReport('Balance sheet', 'asof', function (el) {
