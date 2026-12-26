@@ -98,8 +98,7 @@
             var id = 'ncBal-' + x.b.id;
             var row = h('label', { class: 'an-src-opt' + (state.source === 'balance' && state.bundle === x.b.name ? ' picked' : '') }, [
               h('input', { type: 'radio', name: 'ncBundle', value: x.b.name, id: id, checked: state.source === 'balance' && state.bundle === x.b.name }),
-              h('span', { text: x.b.name + ' — ' + x.left.toFixed(1) + ' h left' }),
-              h('span', { class: 'an-hint', text: r3(x.b.price / x.b.hours).toFixed(3) + ' KWD/h' })
+              h('span', { text: x.b.name + ' — ' + x.left.toFixed(1) + ' h left · ' + r3(x.b.price / x.b.hours).toFixed(3) + ' KWD/h' })
             ]);
             row.querySelector('input').addEventListener('change', function () { state.source = 'balance'; state.bundle = x.b.name; drawSources(); });
             list.appendChild(row);
