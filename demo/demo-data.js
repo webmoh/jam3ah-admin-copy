@@ -745,7 +745,7 @@
 (function () {
     if (document.querySelector('script[src="/demo/customer-grants.js"]')) return;
     var s = document.createElement('script');
-    s.src = '/demo/customer-grants.js?v=3';
+    s.src = 'demo/customer-grants.js?v=3';
     document.head.appendChild(s);
 })();
 
@@ -754,7 +754,7 @@
 (function () {
     if (document.querySelector('script[src="/demo/appt-payment-source.js"]')) return;
     var t = document.createElement('script');
-    t.src = '/demo/appt-payment-source.js?v=2';
+    t.src = 'demo/appt-payment-source.js?v=2';
     document.head.appendChild(t);
 })();
 
@@ -764,6 +764,6 @@
 (function () {
     if (document.querySelector('script[src^="/demo/appt-class-actions.js"]')) return;
     var t = document.createElement('script');
-    t.src = '/demo/appt-class-actions.js?v=4';
+    t.src = 'demo/appt-class-actions.js?v=4';
     document.head.appendChild(t);
 })();
