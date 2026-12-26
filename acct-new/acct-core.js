@@ -463,22 +463,20 @@
   // wait in the Refunds tab for the entry their Record button writes.
   (function () {
     var p3 = store.links.filter(function (x) { return x.id === 'PL-103'; })[0];
-    var e0 = store.postOp('refund', { type: 'refund', ref: 'PL-103', label: 'Refund PL-103' }, '2026-12-18',
+    var e0 = store.postOp('refund', { type: 'refund', ref: 'PL-103', label: 'Refund PL-103' }, '2026-11-18',
       'Refund recorded — Student I — duplicate bundle payment', [{ acct: A.stud, dr: 32 }, { acct: A.bank, cr: 32 }]);
-    p3.refunded = 32; p3.refunds = [{ a: 32, e1: e0, date: '2026-12-18', by: 'Staff B' }];
+    p3.refunded = 32; p3.refunds = [{ a: 32, e1: e0, date: '2026-11-18', by: 'Staff B' }];
 
     var c1 = store.lectures.filter(function (x) { return x.n === 3003; })[0];
-    c1.status = 'Cancelled'; c1._seen = 'Cancelled'; c1.cancelWhy = 'Cancelled'; c1.cancelAt = '2026-12-25';
+    c1.status = 'Cancelled'; c1._seen = 'Cancelled'; c1.cancelWhy = 'Cancelled'; c1.cancelAt = '2026-11-25';
     c1.cancelMoney = 'refund'; c1.cancelAmount = 32;
-    store.addRefund({ customer: 'Student C', lec: 3003, amount: 32, gross: 32, reason: 'Class cancelled — money back to the student', date: '2026-12-25', by: 'Staff B', source: 'class' });
-
+    
     var c2 = store.lectures.filter(function (x) { return x.n === 3005; })[0];
-    c2.status = 'Cancelled'; c2._seen = 'Cancelled'; c2.noShow = true; c2.cancelWhy = 'No-show'; c2.cancelAt = '2026-12-26';
+    c2.status = 'Cancelled'; c2._seen = 'Cancelled'; c2.noShow = true; c2.cancelWhy = 'No-show'; c2.cancelAt = '2026-11-29';
     c2.pay = 'Paid 17.000'; c2.paidAmount = 17;
     c2.cancelMoney = 'refund'; c2.cancelAmount = 17;
-    store.addRefund({ customer: 'Student E', lec: 3005, amount: 17, gross: 17, reason: 'No-show — full refund', date: '2026-12-26', by: 'Staff A', source: 'class' });
-
-    store.addRefund({ customer: 'Student M', lec: null, amount: 15, gross: 15, reason: 'Duplicate payment link (PL-108 after PL-107)', date: '2026-12-26', by: 'Staff A', source: 'duplicate' });
+    
+    store.addRefund({ customer: 'Student M', lec: null, amount: 15, gross: 15, reason: 'Duplicate payment link (PL-108 after PL-107)', date: '2026-11-27', by: 'Staff A', source: 'duplicate' });
   })();
   store.moves = [];    // what moved the student's hours, in order: the customer card reads this
   store.grantBundle = function (customer, bundleName, linkId, date) {
