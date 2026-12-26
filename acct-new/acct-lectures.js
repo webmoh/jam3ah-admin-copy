@@ -37,7 +37,7 @@
     J.bookModal({ title: 'Book teacher bill: class #' + l.n, key: 'teacher', amounts: [l.tamt, l.tamt], note: l.teacher + ' / dated ' + l.date + ' (class date)', onConfirm: function (lines) {
       var id = S.post({ type: 'lecture', ref: l.n, label: 'Lectures #' + l.n }, l.date, 'Class #' + l.n + ' teacher bill (' + l.teacher + ')', lines);
       l.rec.teacher = id;
-      S.bills.push({ id: 'B-' + (S._bill++), lec: l.n, tid: l.tid, lesson: 'Class #' + l.n + ' ' + l.student, date: l.date, amount: l.tamt, paid: 0, entry: id });
+      S.bills.push({ id: 'B-' + (S._bill++), lec: l.n, tid: l.tid, lesson: 'Class #' + l.n + ' ' + l.student, date: l.date, amount: l.tamt, paid: 0, entry: id, basis: l.basis, hours: l.hours });
       J.toast('Teacher bill booked, dated ' + l.date); S.emit(); } });
   }
   function undo(l, what) {
@@ -74,7 +74,8 @@
     td(num(l, 'price', !!rec.student || !ok), 'an-num');
     td(h('span', {}, [num(l, 'disc', !!rec.student || !ok), ' %']), 'an-num');
     td(h('span', { id: 'an-net-' + l.n, class: 'an-mono', text: money(net(l)) }), 'an-num');
-    td(l.tid === 't3' && l.tamt == null && !rec.teacher ? h('span', {}, [num(l, 'tamt', !!rec.teacher || !ok), h('div', { class: 'an-hint', style: 'font-size:.7rem;color:#FBBF24', text: 'rate not set, type it' })]) : num(l, 'tamt', !!rec.teacher || !ok), 'an-num');
+    td(h('div', {}, [num(l, 'tamt', !!rec.teacher || !ok),
+      h('div', { class: 'an-hint', style: 'font-size:.7rem;color:' + (l.tid === 't3' && l.tamt == null ? '#FBBF24' : '#636D8C'), text: l.tid === 't3' && l.tamt == null ? 'rate not set, type it' : (l.basis || '') })]), 'an-num');
     var acts = h('div', { class: 'an-btnrow' });
     acts.appendChild(h('button', { class: 'an-btn small', 'data-act': 'teacher', disabled: !ok || !!rec.teacher || rec.ignore, text: rec.teacher ? 'Teacher ✓' : 'Teacher', onclick: function () { pressTeacher(l); } }));
     if (rec.teacher) acts.appendChild(h('button', { class: 'an-btn small danger', 'data-act': 'undo-teacher', text: 'Undo', onclick: function () { undo(l, 'teacher'); } }));

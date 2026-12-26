@@ -61,14 +61,14 @@
         { name: 'Package Quick support', hours: 2, price: 32, active: true },
         { name: 'Package Custom plan', hours: 20, price: 250, active: true }]
     },
-    // How a teacher is paid lives on his profile in the real panel: one hourly rate,
-    // or a rate per class size (1/2/3/4 and a flat 5+), or a rate per bundle on top
-    // of a normal rate — plus the real "org takes 10% of monthly earnings" flag.
+    // How a teacher is paid lives on his profile in the real panel, in two modes:
+    // one rate for any class, or a rate per bundle on top of a normal rate for the
+    // classes no bundle pays for. (Owner decision: no per-group-size rates, no 10%.)
     teachers: [
-      { id: 't1', name: 'Teacher One', mode: 'group', hourly: null, rates: [9, 8.5, 8, 8, 7], bundle: {}, cut: false, since: '2026-10-04', from: '2026-09-22', until: '2027-09-22' },
-      { id: 't2', name: 'Teacher Two', mode: 'group', hourly: null, rates: [10, 10, 9, 9, 8], bundle: {}, cut: true, since: '2026-10-11', from: '2026-10-01', until: '2027-10-01' },
-      { id: 't3', name: 'Teacher Three', mode: 'hourly', hourly: null, rates: [null, null, null, null, null], bundle: {}, cut: false, since: null, from: null, until: null },
-      { id: 't4', name: 'Teacher Four', mode: 'bundle', hourly: 6.5, rates: [null, null, null, null, null], bundle: { 'Package Quick support': 7.5, 'Package Focus': 7, 'Package Progress': 6.5, 'Package Custom plan': 6 }, cut: false, since: '2026-11-02', from: null, until: null }],
+      { id: 't1', name: 'Teacher One', mode: 'hourly', hourly: 9, bundle: {}, since: '2026-10-04', from: '2026-09-22', until: '2027-09-22' },
+      { id: 't2', name: 'Teacher Two', mode: 'hourly', hourly: 10, bundle: {}, since: '2026-10-11', from: '2026-10-01', until: '2027-10-01' },
+      { id: 't3', name: 'Teacher Three', mode: 'hourly', hourly: null, bundle: {}, since: null, from: null, until: null },
+      { id: 't4', name: 'Teacher Four', mode: 'bundle', hourly: 6.5, bundle: { 'Package Quick support': 7.5, 'Package Focus': 7, 'Package Progress': 6.5, 'Package Custom plan': 6 }, since: '2026-11-02', from: null, until: null }],
     fees: [
       { gw: 'Payzah', method: 'KNET', pct: 1.0, fixed: 0.1 }, { gw: 'Payzah', method: 'Card', pct: 2.5, fixed: 0 },
       { gw: 'Payzah', method: 'Any method', pct: 1.5, fixed: 0 }, { gw: 'Deema', method: 'Every payment', pct: 3.0, fixed: 0 },
@@ -86,15 +86,28 @@
   };
   store.fee = function (gw, method, gross) { var r = store.feeFor(gw, method); return r3(gross * r.pct / 100 + r.fixed); };
   store.classPrice = function (g, hours) { var p = store.pricing.groups[g - 1]; return r3(p.first + Math.max(0, hours - 1) * p.add); };
-  // What this teacher is paid for one hour of a class of size g (1..5+).
-  store.teacherRate = function (tid, g) {
-    var t = store.teachers.filter(function (x) { return x.id === tid; })[0]; if (!t) return null;
-    if (t.mode === 'hourly') return t.hourly;
-    if (t.mode === 'bundle') return t.hourly;      // a class that no bundle pays for
-    return t.rates[Math.min(g, 5) - 1];
+  // What this teacher is paid for one hour of a class, and where that number comes
+  // from: his own rate — the single hourly rate, or the bundle's rate when the class
+  // is on a bundle and he is paid by bundle. The teacher's bill in Lectures and his
+  // dues in Payable are computed from exactly this.
+  store.teacherBasis = function (tid, hours, bundleName) {
+    var t = store.teachers.filter(function (x) { return x.id === tid; })[0];
+    if (!t) return { rate: null, text: 'no teacher' };
+    var rate = t.hourly, text;
+    if (t.mode === 'bundle' && bundleName && t.bundle && t.bundle[bundleName] != null) {
+      rate = t.bundle[bundleName];
+      text = String(bundleName).replace('Package ', '') + ' ' + Number(rate).toFixed(3) + ' × ' + hours + ' h';
+    } else if (rate == null) {
+      text = 'no rate set';
+    } else {
+      text = Number(rate).toFixed(3) + '/h × ' + hours + ' h';
+    }
+    return { rate: rate, text: text };
   };
-  store.teacherAmount = function (tid, g, hours) {
-    var rate = store.teacherRate(tid, g); return rate == null ? null : r3(rate * hours);
+  store.teacherRate = function (tid) { return store.teacherBasis(tid, 1).rate; };
+  store.teacherAmount = function (tid, g, hours, bundleName) {
+    var b = store.teacherBasis(tid, hours, bundleName);
+    return b.rate == null ? null : r3(b.rate * hours);
   };
 
   store.post = function (src, date, memo, lines) {
@@ -154,9 +167,12 @@
   lec(3006, { student: 'Student F', teacher: 'Teacher One', tid: 't1', date: '2026-11-28', time: '21:00', g: 1, hours: 1, status: 'Cancelled', pay: '-', disc: 0 });
   lec(3007, { student: 'Student G', teacher: 'Teacher Two', tid: 't2', date: '2026-07-09', time: '18:00', g: 1, hours: 2, status: 'Completed', pay: 'No money', disc: 0, imported: true });
   var done = lec(3000, { student: 'Student H', teacher: 'Teacher Two', tid: 't2', date: '2026-11-22', time: '19:00', g: 1, hours: 1, status: 'Completed', pay: 'Paid 17.000', disc: 0 });
+  lec(3008, { student: 'Student A', teacher: 'Teacher Four', tid: 't4', date: '2026-12-02', time: '17:30', g: 1, hours: 2, bundle: 'Package Focus', status: 'Completed', pay: 'Unpaid', disc: 0 });
   store.lectures.forEach(function (l) {
     l.price = store.classPrice(l.g, l.hours);
-    l.tamt = store.teacherAmount(l.tid, l.g, l.hours);
+    var b = store.teacherBasis(l.tid, l.hours, l.bundle);
+    l.tamt = b.rate == null ? null : r3(b.rate * l.hours);
+    l.basis = b.text;
   });
   store.lectures[1].price = store.classPrice(2, 1.5);
   // 3000 is already recorded (shows the Done + locked state)
