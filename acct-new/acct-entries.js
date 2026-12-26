@@ -65,9 +65,10 @@
         cell.appendChild(row);
       });
       if (!op.auto) cell.appendChild(h('button', { class: 'an-btn small', text: '+ Add a line', style: 'margin-top:4px', onclick: function () {
-        op.sides.push(op.sides[op.sides.length - 1] === 'Dr' ? 'Cr' : 'Dr');
+        var nextSide = op.sides[op.sides.length - 1] === 'Dr' ? 'Cr' : 'Dr';
+        op.sides.push(nextSide);
         op.names.push('New line');
-        draft[k].push(S.coa[0] ? S.coa[0].full : '');
+        draft[k].push(nextSide === 'Cr' ? '1020 Bank' : '1010 Cash');
         S.customOps[k].sides = op.sides.slice(); S.customOps[k].names = op.names.slice(); S.customOps[k].accts = draft[k].slice(); S.saveCustomOps();
         S.emit();
       } }));
@@ -100,6 +101,8 @@
       var nameI = h('input', { class: 'an-input', value: name || '', placeholder: 'What the line is', style: 'max-width:170px' });
       var acctS = h('select', { class: 'an-select', style: 'max-width:260px' });
       S.coa.filter(function (c) { return !c.inactive; }).forEach(function (c) { acctS.appendChild(h('option', { text: c.full, value: c.full })); });
+      var want = side === 'Cr' ? '1020 Bank' : '1010 Cash';
+      if ([...acctS.options].some(function (o) { return o.value === want; })) acctS.value = want;
       var r = h('div', { class: 'an-btnrow', style: 'margin:4px 0;align-items:center' }, [sideS, nameI, acctS]);
       rows.push({ sideS: sideS, nameI: nameI, acctS: acctS });
       lines.appendChild(r);
