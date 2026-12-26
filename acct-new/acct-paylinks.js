@@ -152,8 +152,49 @@
     S.emit();
   }
 
+  // + New payment link — the price comes from Pricing (bundles and class prices),
+  // the only price page; the link grants its bundle's hours when it is paid.
+  function customers() {
+    var seen = {}, out = [];
+    S.lectures.forEach(function (l) { if (l.student && !seen[l.student]) { seen[l.student] = 1; out.push(l.student); } });
+    S.links.forEach(function (p) { if (p.customer && !seen[p.customer]) { seen[p.customer] = 1; out.push(p.customer); } });
+    return out.sort();
+  }
+  function newLinkModal() {
+    var bundles = S.bundles.filter(function (b) { return b.active !== false; });
+    var purpose = h('select', { class: 'an-select', id: 'nlPurpose' }, [h('option', { value: 'Bundle', text: 'Bundle' }), h('option', { value: 'Extra time', text: 'Extra time' }), h('option', { value: 'Custom', text: 'Custom amount' })]);
+    var bundle = h('select', { class: 'an-select', id: 'nlBundle' }, bundles.map(function (b) { return h('option', { value: b.name, text: b.name + ' — ' + b.hours + ' h — ' + money(b.price) + ' KWD' }); }));
+    var cust = h('select', { class: 'an-select', id: 'nlCust' }, customers().map(function (n) { return h('option', { value: n, text: n }); }));
+    var amount = h('input', { class: 'an-input num', type: 'number', step: '0.001', min: '0' });
+    var perH = h('div', { class: 'an-hint' }), err = h('div', { class: 'an-err' });
+    function bundleOf() { return bundles.filter(function (b) { return b.name === bundle.value; })[0]; }
+    var bundleRow = h('div', { class: 'an-field' }, [h('label', { text: 'Bundle (from Pricing)' }), bundle]);
+    function sync() {
+      var b = bundleOf(), show = purpose.value === 'Bundle';
+      bundleRow.style.display = show ? '' : 'none';
+      if (show && b) { amount.value = b.price; perH.textContent = b.hours + ' h · ' + r3(b.price / b.hours).toFixed(3) + ' KWD/h — the price on Pricing'; }
+      else perH.textContent = purpose.value === 'Extra time' ? 'The amount is typed here; the class price per extra hour is on Pricing.' : 'Type the amount.';
+    }
+    purpose.addEventListener('change', sync); bundle.addEventListener('change', sync); sync();
+    var body = h('div', {}, [h('p', { class: 'an-note', text: 'Prices come from Pricing, nowhere else. A bundle link grants its hours when it is paid; the class then takes them when it is done.' }),
+      h('div', { class: 'an-field' }, [h('label', { text: 'What is it for?' }), purpose]), bundleRow, perH,
+      h('div', { class: 'an-field' }, [h('label', { text: 'Student' }), cust]),
+      h('div', { class: 'an-field' }, [h('label', { text: 'Amount (KWD)' }), amount]), err]);
+    J.modal('+ New payment link', body, [{ label: 'Cancel' }, { label: 'Create link', cls: 'primary', fn: function () {
+      var a = r3(parseFloat(amount.value));
+      if (!(a > 0)) { err.textContent = 'Type the amount.'; return false; }
+      var b = bundleOf(), p = purpose.value;
+      var link = { id: 'PL-' + (S._pl = (S._pl || 300) + 1), title: (p === 'Bundle' && b ? b.name : p) + ' — ' + cust.value, customer: cust.value, purpose: p, amount: a, status: 'Active', gw: '', method: '', date: S.TODAY, payout: false, refunded: 0 };
+      if (p === 'Bundle' && b) link.grant = { customer: cust.value, bundle: b.name, hours: b.hours, what: b.name + ' bundle — ' + Number(b.hours).toFixed(1) + ' h' };
+      S.links.unshift(link);
+      S.log('Payment link created', link.id + ' · ' + link.title + ' · ' + money(a), 'Payment links');
+      J.toast('Link ' + link.id + ' created for ' + money(a) + ' KWD'); S.emit();
+    } }]);
+  }
+
   function render(el) {
     el.appendChild(h('div', { class: 'an-actions', style: 'margin-bottom:10px' }, [
+      h('button', { class: 'an-btn primary', id: 'btnNewLink', text: '+ New payment link', onclick: newLinkModal }),
       h('button', { class: 'an-btn primary', id: 'btnWamd', text: '+ Add Wamd payment', onclick: wamdModal }),
       h('button', { class: 'an-btn primary', id: 'btnPayout', text: 'Mark payout received', onclick: payoutModal })]));
     if (S.lastPay) {
