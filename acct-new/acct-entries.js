@@ -90,6 +90,40 @@
         keep();
         S.emit();
       } }));
+
+      // An automatic operation can carry extra lines of the owner's own: a percentage
+      // of the entry (the default) or a fixed figure. The counterpart is widened by
+      // the same amount when the entry is posted, so it always balances.
+      if (op.auto) {
+        var extras = S.defExtra[k] || (S.defExtra[k] = []);
+        extras.forEach(function (x, xi) {
+          var sideSel = h('select', { class: 'an-select', style: 'max-width:74px' });
+          ['Dr', 'Cr'].forEach(function (s) { var o = h('option', { text: s, value: s }); if (s === x.side) o.selected = true; sideSel.appendChild(o); });
+          sideSel.addEventListener('change', function () { x.side = sideSel.value; S.saveDefExtras(); });
+          var nameI = h('input', { class: 'an-input', value: x.name || '', placeholder: 'What the line is', style: 'max-width:150px' });
+          nameI.addEventListener('input', function () { x.name = nameI.value; });
+          nameI.addEventListener('blur', function () { S.saveDefExtras(); });
+          var acctSel = h('select', { class: 'an-select', style: 'max-width:230px' });
+          S.coa.forEach(function (c) { var o = h('option', { text: c.full, value: c.full }); if (c.full === x.acct) o.selected = true; acctSel.appendChild(o); });
+          acctSel.addEventListener('change', function () { x.acct = acctSel.value; S.saveDefExtras(); });
+          var typeSel = h('select', { class: 'an-select', style: 'max-width:110px' });
+          [['pct', '% of the entry'], ['fixed', 'Fixed KWD']].forEach(function (t) { var o = h('option', { text: t[1], value: t[0] }); if ((x.type || 'pct') === t[0]) o.selected = true; typeSel.appendChild(o); });
+          typeSel.addEventListener('change', function () { x.type = typeSel.value; S.saveDefExtras(); });
+          var valI = h('input', { class: 'an-input', type: 'number', step: '0.001', min: '0', value: x.value != null ? x.value : '', style: 'max-width:90px' });
+          valI.addEventListener('input', function () { x.value = parseFloat(valI.value); S.saveDefExtras(); });
+          cell.appendChild(h('div', { class: 'an-btnrow', style: 'margin:3px 0;align-items:center;border-left:3px solid #7C6CF6;padding-left:6px' }, [
+            sideSel, nameI, acctSel, typeSel, valI,
+            h('button', { class: 'an-btn small', text: '\u00d7', title: 'Remove this extra line', onclick: function () {
+              extras.splice(xi, 1); S.saveDefExtras(); J.toast('Extra line removed'); S.emit();
+            } })]));
+        });
+        cell.appendChild(h('div', { class: 'an-btnrow', style: 'margin-top:4px;align-items:center' }, [
+          h('button', { class: 'an-btn small', text: '+ Add a line', onclick: function () {
+            extras.push({ side: 'Dr', name: 'Extra line', acct: S.coa[0] ? S.coa[0].full : '', type: 'pct', value: 0 });
+            S.saveDefExtras(); S.emit();
+          } }),
+          h('span', { class: 'an-note', style: 'margin:0 0 0 8px', text: 'An extra line rides on every entry this operation posts; the other side grows with it.' })]));
+      }
       var nameCell = h('td', { class: 'an-nowrap' }, [
         h('span', { text: op.label }),
         h('span', { class: 'an-badge ' + (op.auto ? '' : 'info'), text: op.auto ? 'Automatic' : 'Yours', style: 'margin-left:6px' })]);
