@@ -166,6 +166,9 @@
     var bundle = h('select', { class: 'an-select', id: 'nlBundle' }, bundles.map(function (b) { return h('option', { value: b.name, text: b.name + ' — ' + b.hours + ' h — ' + money(b.price) + ' KWD' }); }));
     var cust = h('select', { class: 'an-select', id: 'nlCust' }, customers().map(function (n) { return h('option', { value: n, text: n }); }));
     var amount = h('input', { class: 'an-input num', type: 'number', step: '0.001', min: '0' });
+    var discType = h('select', { class: 'an-select', id: 'nlDiscType' }, [h('option', { value: '%', text: '%' }), h('option', { value: 'KWD', text: 'KWD' })]);
+    var discVal = h('input', { class: 'an-input num', type: 'number', step: '0.001', min: '0', id: 'nlDisc', value: (S.pricing.discount && S.pricing.discount.value) || '' });
+    if (S.pricing.discount && S.pricing.discount.type) discType.value = S.pricing.discount.type;
     var perH = h('div', { class: 'an-hint' }), err = h('div', { class: 'an-err' });
     function bundleOf() { return bundles.filter(function (b) { return b.name === bundle.value; })[0]; }
     var bundleRow = h('div', { class: 'an-field' }, [h('label', { text: 'Bundle (from Pricing)' }), bundle]);
@@ -179,16 +182,20 @@
     var body = h('div', {}, [h('p', { class: 'an-note', text: 'Prices come from Pricing, nowhere else. A bundle link grants its hours when it is paid; the class then takes them when it is done.' }),
       h('div', { class: 'an-field' }, [h('label', { text: 'What is it for?' }), purpose]), bundleRow, perH,
       h('div', { class: 'an-field' }, [h('label', { text: 'Student' }), cust]),
-      h('div', { class: 'an-field' }, [h('label', { text: 'Amount (KWD)' }), amount]), err]);
+      h('div', { class: 'an-field' }, [h('label', { text: 'Price (KWD)' }), amount]),
+      h('div', { class: 'an-field' }, [h('label', { text: 'Discount for this student' }), h('div', { class: 'an-btnrow' }, [discType, discVal]), h('div', { class: 'an-hint', text: 'A percentage or a fixed amount off the price. The price on Pricing is the starting discount.' })]), err]);
     J.modal('+ New payment link', body, [{ label: 'Cancel' }, { label: 'Create link', cls: 'primary', fn: function () {
       var a = r3(parseFloat(amount.value));
       if (!(a > 0)) { err.textContent = 'Type the amount.'; return false; }
       var b = bundleOf(), p = purpose.value;
-      var link = { id: 'PL-' + (S._pl = (S._pl || 300) + 1), title: (p === 'Bundle' && b ? b.name : p) + ' — ' + cust.value, customer: cust.value, purpose: p, amount: a, status: 'Active', gw: '', method: '', date: S.TODAY, payout: false, refunded: 0 };
+      var dv = r3(parseFloat(discVal.value) || 0);
+      var off = discType.value === 'KWD' ? Math.min(dv, a) : r3(a * dv / 100);
+      var net = r3(a - off);
+      var link = { id: 'PL-' + (S._pl = (S._pl || 300) + 1), title: (p === 'Bundle' && b ? b.name : p) + ' — ' + cust.value, customer: cust.value, purpose: p, amount: net, gross: a, disc: dv, discType: discType.value, status: 'Active', gw: '', method: '', date: S.TODAY, payout: false, refunded: 0 };
       if (p === 'Bundle' && b) link.grant = { customer: cust.value, bundle: b.name, hours: b.hours, what: b.name + ' bundle — ' + Number(b.hours).toFixed(1) + ' h' };
       S.links.unshift(link);
-      S.log('Payment link created', link.id + ' · ' + link.title + ' · ' + money(a), 'Payment links');
-      J.toast('Link ' + link.id + ' created for ' + money(a) + ' KWD'); S.emit();
+      S.log('Payment link created', link.id + ' · ' + link.title + ' · ' + money(net) + (off ? ' (discount ' + money(off) + ')' : ''), 'Payment links');
+      J.toast('Link ' + link.id + ' created for ' + money(net) + ' KWD' + (off ? ', discount ' + money(off) : '')); S.emit();
     } }]);
   }
 
