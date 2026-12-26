@@ -51,13 +51,17 @@
  var s = S();
  return (s && s.hoursLeft) ? s.hoursLeft(name, bundle) : 0;
  }
+ function cleanName(t) {
+ if (!t) return '';
+ return String(t).split('\n')[0].split(' \u00b7 ')[0].replace(/\s+/g, ' ').trim();
+ }
  function studentFromForm() {
  var chip = document.getElementById('apptReqChipText');
- if (chip && chip.offsetParent !== null && chip.textContent.trim()) return chip.textContent.trim().split('\n')[0];
+ if (chip && chip.offsetParent !== null && cleanName(chip.textContent)) return cleanName(chip.textContent);
  var cust = document.getElementById('apptCustChipText');
- if (cust && cust.offsetParent !== null && cust.textContent.trim()) return cust.textContent.trim().split('\n')[0];
+ if (cust && cust.offsetParent !== null && cleanName(cust.textContent)) return cleanName(cust.textContent);
  var manual = document.getElementById('apptClientName');
- if (manual && manual.offsetParent !== null && manual.value.trim()) return manual.value.trim();
+ if (manual && manual.offsetParent !== null && manual.value.trim()) return cleanName(manual.value);
  return '';
  }
  function money(n) { return Number(n).toFixed(3); }
@@ -230,7 +234,7 @@
  var missing = state.students.filter(function (s) { return !(s.kind && s.bundle); }).map(function (s) { return s.name; });
  if (missing.length) { msg.className = 'jm-ps-msg bad'; msg.textContent = 'Pick how ' + missing.join(' and ') + ' pays.'; return; }
  msg.className = 'jm-ps-msg ok';
- msg.textContent = 'Every student has a way to pay. Total ' + money(state.students.reduce(function (t, s) { return t + netOf(s); }, 0)) + ' KWD.';
+ msg.textContent = 'Every student has a way to pay.';
  }
 
  function lock(host) {
