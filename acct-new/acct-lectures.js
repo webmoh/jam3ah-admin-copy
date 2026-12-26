@@ -150,6 +150,6 @@
 (function () {
   if (document.querySelector('script[src^="/acct-new/acct-newclass.js"]')) return;
   var s = document.createElement('script');
-  s.src = '/acct-new/acct-newclass.js?v=4';
+  s.src = 'acct-new/acct-newclass.js?v=4';
   document.head.appendChild(s);
 })();
