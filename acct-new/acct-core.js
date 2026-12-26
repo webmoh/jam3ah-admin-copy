@@ -144,6 +144,9 @@
   };
 
   store.post = function (src, date, memo, lines) {
+    // A line with nothing on it is not a line: a class with no discount must not
+    // leave a 4800 row reading 0.000 in the journal (owner 2026-12-26).
+    lines = lines.filter(function (l) { return Math.abs(l.dr || 0) >= 0.0005 || Math.abs(l.cr || 0) >= 0.0005; });
     var dr = 0, cr = 0; lines.forEach(function (l) { dr += l.dr || 0; cr += l.cr || 0; });
     if (Math.abs(dr - cr) > 0.0005) throw new Error('Entry not balanced: Dr ' + money(dr) + ' / Cr ' + money(cr));
     var e = { id: 'E-' + ('000' + store._id++).slice(-4), date: date, memo: memo, src: src, state: 'review', void: null, changes: [], lines: lines.map(function (l) { return { acct: l.acct, dr: r3(l.dr || 0), cr: r3(l.cr || 0) }; }) };
