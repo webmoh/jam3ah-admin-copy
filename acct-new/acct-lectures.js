@@ -130,8 +130,8 @@
 /* The new-class form lives in its own file; loaded from here so index.html needs
    no extra tag. */
 (function () {
-  if (document.querySelector('script[src="/acct-new/acct-newclass.js"]')) return;
+  if (document.querySelector('script[src^="/acct-new/acct-newclass.js"]')) return;
   var s = document.createElement('script');
-  s.src = '/acct-new/acct-newclass.js';
+  s.src = '/acct-new/acct-newclass.js?v=2';
   document.head.appendChild(s);
 })();
