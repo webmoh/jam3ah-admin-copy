@@ -301,15 +301,7 @@
     wamd: [A.bank, A.fee, A.stud], student: [A.stud, A.disc, A.rev], teacher: [A.tcost, A.tpay], transfer: [A.tpay, A.bank], refund: [A.stud, A.bank], refund_rev: [A.refrev, A.stud], bill_cancel: [A.tpay, A.tcost],
     topup: [A.cash, A.stud], cancel_kept: [A.stud, A.rev], extra_cash: [A.cash, A.rev], extra_link: [A.payzah, A.rev], free_grant: []
   };
-  // Owner (2026-12-26): ONE Expense row in Default accounts. The category is chosen
-  // when the expense is added, and each category keeps its own account behind the
-  // scenes, so a category never needs a row of its own here.
-  store.OPS.expense = { label: 'Expense', sides: ['Dr', 'Cr'], names: ['Expense', 'Paid from'] };
-  store.def.expense = [A.exp, A.bank];
-  store.catAcct = {};
-  try { store.catAcct = JSON.parse(localStorage.getItem('jmCatAcct') || '{}') || {}; } catch (e) { store.catAcct = {}; }
-  store.saveCatAcct = function () { try { localStorage.setItem('jmCatAcct', JSON.stringify(store.catAcct)); } catch (e) {} };
-  store.catAccount = function (c) { return store.catAcct[c] || store.def.expense[0]; };
+  store.CATS.forEach(function (c) { store.OPS['expense_' + c] = { label: 'Expense: ' + c, sides: ['Dr', 'Cr'], names: ['Expense', 'Paid from'] }; store.def['expense_' + c] = [A.exp, A.bank]; });
   // Every operation above happens by itself, so every one of them is locked in the
   // Default accounts table. What the owner adds there is his own: kept in
   // localStorage so his rows survive a reload.
