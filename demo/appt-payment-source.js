@@ -21,15 +21,16 @@
  '.jm-ps .jm-ps-hint{font-size:.74rem;color:#636D8C;margin:0 0 8px}',
  '.jm-ps-row{padding:7px 0;border-top:1px solid rgba(155,163,194,.12)}',
  '.jm-ps-row:first-of-type{border-top:0}',
- '.jm-ps-l1,.jm-ps-l2{display:flex;gap:8px;align-items:center;font-size:.8rem;color:#C7CCE0}',
- '.jm-ps-l2{margin-top:5px;padding-left:2px}',
+ '.jm-ps-l1{display:flex;gap:8px;align-items:center;font-size:.8rem;color:#C7CCE0;flex-wrap:wrap}',
+ '.jm-ps-l2{display:flex;gap:8px;align-items:center;font-size:.8rem;color:#C7CCE0;flex-wrap:wrap}',
+ '.jm-ps-l2{margin-top:5px}',
  '.jm-ps-name{min-width:104px;font-weight:600;color:#F1F3F9}',
  '.jm-ps-lbl{font-size:.72rem;color:#636D8C;min-width:58px}',
  '.jm-ps select,.jm-ps input{background:#151A30;border:1px solid rgba(155,163,194,.2);color:#F1F3F9;border-radius:6px;padding:4px 6px;font-size:.78rem}',
  '.jm-ps input[type=number]{width:74px}',
- '.jm-ps select.jm-ps-src{min-width:250px}',
+ '.jm-ps select.jm-ps-src{min-width:210px;max-width:100%}',
  '.jm-ps .jm-net{color:#4ADE80}',
- '.jm-ps .jm-ps-amt{color:#9BA3C2;font-size:.74rem}',
+ '.jm-ps .jm-ps-amt{color:#9BA3C2;font-size:.74rem;white-space:nowrap;flex-basis:100%;padding-left:66px}',
  '.jm-ps-msg{font-size:.75rem;margin:8px 0 0}',
  '.jm-ps-msg.bad{color:#FBBF24}',
  '.jm-ps-msg.ok{color:#4ADE80}',
@@ -159,9 +160,11 @@
  l1.className = 'jm-ps-l1';
  var nm = document.createElement('span'); nm.className = 'jm-ps-name'; nm.textContent = s.name;
  var pr = document.createElement('input');
- pr.type = 'number'; pr.step = '0.001'; pr.min = '0'; pr.value = s.price;
+ pr.type = 'text'; pr.inputMode = 'decimal'; pr.value = money(s.price);
  pr.title = 'Price';
- pr.addEventListener('input', function () { s.price = parseFloat(pr.value) || 0; paintNet(host, s); paintAmt(host, s); });
+ pr.style.width = '82px';
+ pr.addEventListener('input', function () { var n = parseFloat(pr.value); s.price = isFinite(n) ? n : 0; paintNet(host, s); paintAmt(host, s); });
+ pr.addEventListener('blur', function () { pr.value = money(s.price); });
  var dt = document.createElement('select');
  ['%', 'KWD'].forEach(function (x) { var o = document.createElement('option'); o.value = x; o.textContent = x; if (x === s.discType) o.selected = true; dt.appendChild(o); });
  dt.addEventListener('change', function () { s.discType = dt.value; paintNet(host, s); paintAmt(host, s); });
