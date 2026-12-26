@@ -61,10 +61,14 @@
         { name: 'Package Quick support', hours: 2, price: 32, active: true },
         { name: 'Package Custom plan', hours: 20, price: 250, active: true }]
     },
+    // How a teacher is paid lives on his profile in the real panel: one hourly rate,
+    // or a rate per class size (1/2/3/4 and a flat 5+), or a rate per bundle on top
+    // of a normal rate — plus the real "org takes 10% of monthly earnings" flag.
     teachers: [
-      { id: 't1', name: 'Teacher One', rates: [9, 8.5, 8, 8, 7], from: '2026-09-22', until: '2027-09-22' },
-      { id: 't2', name: 'Teacher Two', rates: [10, 10, 9, 9, 8], from: '2026-10-01', until: '2027-10-01' },
-      { id: 't3', name: 'Teacher Three', rates: [null, null, null, null, null], from: null, until: null }],
+      { id: 't1', name: 'Teacher One', mode: 'group', hourly: null, rates: [9, 8.5, 8, 8, 7], bundle: {}, cut: false, since: '2026-10-04', from: '2026-09-22', until: '2027-09-22' },
+      { id: 't2', name: 'Teacher Two', mode: 'group', hourly: null, rates: [10, 10, 9, 9, 8], bundle: {}, cut: true, since: '2026-10-11', from: '2026-10-01', until: '2027-10-01' },
+      { id: 't3', name: 'Teacher Three', mode: 'hourly', hourly: null, rates: [null, null, null, null, null], bundle: {}, cut: false, since: null, from: null, until: null },
+      { id: 't4', name: 'Teacher Four', mode: 'bundle', hourly: 6.5, rates: [null, null, null, null, null], bundle: { 'Package Quick support': 7.5, 'Package Focus': 7, 'Package Progress': 6.5, 'Package Custom plan': 6 }, cut: false, since: '2026-11-02', from: null, until: null }],
     fees: [
       { gw: 'Payzah', method: 'KNET', pct: 1.0, fixed: 0.1 }, { gw: 'Payzah', method: 'Card', pct: 2.5, fixed: 0 },
       { gw: 'Payzah', method: 'Any method', pct: 1.5, fixed: 0 }, { gw: 'Deema', method: 'Every payment', pct: 3.0, fixed: 0 },
@@ -82,9 +86,15 @@
   };
   store.fee = function (gw, method, gross) { var r = store.feeFor(gw, method); return r3(gross * r.pct / 100 + r.fixed); };
   store.classPrice = function (g, hours) { var p = store.pricing.groups[g - 1]; return r3(p.first + Math.max(0, hours - 1) * p.add); };
-  store.teacherAmount = function (tid, g, hours) {
+  // What this teacher is paid for one hour of a class of size g (1..5+).
+  store.teacherRate = function (tid, g) {
     var t = store.teachers.filter(function (x) { return x.id === tid; })[0]; if (!t) return null;
-    var rate = t.rates[Math.min(g, 5) - 1]; return rate == null ? null : r3(rate * hours);
+    if (t.mode === 'hourly') return t.hourly;
+    if (t.mode === 'bundle') return t.hourly;      // a class that no bundle pays for
+    return t.rates[Math.min(g, 5) - 1];
+  };
+  store.teacherAmount = function (tid, g, hours) {
+    var rate = store.teacherRate(tid, g); return rate == null ? null : r3(rate * hours);
   };
 
   store.post = function (src, date, memo, lines) {
