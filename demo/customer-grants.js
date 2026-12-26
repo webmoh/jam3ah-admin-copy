@@ -255,7 +255,9 @@
                     }
                     var U = window.JamAcctNew.util, A = U.A;
                     var acct = how === 'deema' ? A.deema : (how === 'wamd' ? A.bank : (q('into').value === 'Bank' ? A.bank : A.cash));
-                    var memo = (mode === 'manual' ? 'Manual credit' : (mode === 'topup' ? 'Top-up' : 'Bundle')) + ' — ' + label + ' (' + cust + ')';
+                    var memo = mode === 'manual'
+                        ? 'Manual credit — ' + h1(hours) + ' h (' + cust + ')'
+                        : (mode === 'topup' ? 'Top-up — ' : 'Bundle — ') + label + ' (' + cust + ')';
                     if (how === 'deema') memo += ' · Deema ' + q('deema').value.trim();
                     if (how === 'wamd' && q('wamd').value.trim()) memo += ' · Wamd ' + q('wamd').value.trim();
                     var eid = S2.post({ type: 'link', ref: g.id, label: 'Grant ' + g.id }, new Date().toISOString().slice(0, 10), memo, [{ acct: acct, dr: price }, { acct: A.stud, cr: price }]);
