@@ -295,11 +295,15 @@
   store.OPS.cancel_kept = { label: 'Class cancelled — money kept', sides: ['Dr', 'Cr'], names: ['Student credit', 'Revenue'] };
   store.OPS.extra_cash = { label: 'Extra time paid (cash / Deema / Wamd)', sides: ['Dr', 'Cr'], names: ['Received into', 'Revenue'] };
   store.OPS.extra_link = { label: 'Extra time paid by link', sides: ['Dr', 'Cr'], names: ['Gateway (uncleared)', 'Revenue'] };
-  store.OPS.free_grant = { label: 'Free grant — no entry', sides: [], names: [], noEntry: true };
+  // Owner (2026-12-26): a free grant is not a silent move. It is a 100%
+  // discount: the hours are valued at the bundle's price and the books carry
+  // Dr 4800 Discounts / Cr 2100 Student credit. The class that later uses the
+  // hours still earns its revenue gross, so the discount is counted once.
+  store.OPS.free_grant = { label: 'Free grant (100% discount)', sides: ['Dr', 'Cr'], names: ['Discounts', 'Student credit'] };
   store.def = {
     link_Payzah: [A.payzah, A.stud], link_Deema: [A.deema, A.stud], payout_Payzah: [A.bank, A.fee, A.payzah], payout_Deema: [A.bank, A.fee, A.deema],
     wamd: [A.bank, A.fee, A.stud], student: [A.stud, A.disc, A.rev], teacher: [A.tcost, A.tpay], transfer: [A.tpay, A.bank], refund: [A.stud, A.bank], refund_rev: [A.refrev, A.stud], bill_cancel: [A.tpay, A.tcost],
-    topup: [A.cash, A.stud], cancel_kept: [A.stud, A.rev], extra_cash: [A.cash, A.rev], extra_link: [A.payzah, A.rev], free_grant: []
+    topup: [A.cash, A.stud], cancel_kept: [A.stud, A.rev], extra_cash: [A.cash, A.rev], extra_link: [A.payzah, A.rev], free_grant: [A.disc, A.stud]
   };
   store.CATS.forEach(function (c) { store.OPS['expense_' + c] = { label: 'Expense: ' + c, sides: ['Dr', 'Cr'], names: ['Expense', 'Paid from'] }; store.def['expense_' + c] = [A.exp, A.bank]; });
   // Every operation above happens by itself, so every one of them is locked in the
