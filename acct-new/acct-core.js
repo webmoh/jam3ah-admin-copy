@@ -719,6 +719,9 @@
     var debitAcct = p.extra ? (store.def.extra_link[0] || A.payzah) : null;
     p.eCollect = store.postOp(p.extra ? 'extra_link' : ('link_' + (p.gw || 'Payzah')), { type: 'link', ref: p.id, label: 'Payment link ' + p.id }, p.date, 'Link ' + p.id + ' paid (' + p.gw + ')' + (p.extra ? ' — extra time' : ''), [{ acct: (p.extra ? debitAcct : up), dr: p.amount }, { acct: creditAcct, cr: p.amount }]);
     res.entry = p.eCollect;
+    // Owner (2026-12-26): the commission is on every collection — a class link, a
+    // bundle, a top-up, extra time — so it is booked here, before any branch returns.
+    res.commission = store.accrueCommission(p.by || 'Staff A', p.amount, { type: 'commission', ref: p.id, label: 'Payment link ' + p.id }, p.id);
     // A link for extra time pays for the minutes only (manual p.206).
     if (p.extra) { res.extra = true; return res; }
     // A bundle / top-up / manual-credit link grants the hours when it is paid.
@@ -730,8 +733,7 @@
     }
     if (!l) return res;
     l.pay = 'Paid ' + money(p.amount); l.paidBy = p.id; l.paidAmount = p.amount; res.paid = true;
-    // The money is in, so the commission it earns is booked now (not at booking).
-    res.commission = store.accrueCommission(p.by, p.amount, { type: 'commission', ref: p.id, label: 'Payment link ' + p.id }, p.id);
+
     // The class was already paid by another link: this second payment is a duplicate
     // and goes back, so it lands in Refunds waiting for its entry.
     if (dupOf) {
