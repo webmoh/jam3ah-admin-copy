@@ -78,7 +78,7 @@
       { gw: 'Payzah', method: 'Any method', pct: 1.5, fixed: 0 }, { gw: 'Deema', method: 'Every payment', pct: 3.0, fixed: 0 },
       { gw: 'Wamd', method: 'Every payment', pct: 1.0, fixed: 0 }],
     payrollDueDay: 5,
-    lectures: [], links: [], recurring: [], employees: []
+    lectures: [], links: [], recurring: [], employees: [], refunds: []
   };
   store.TODAY = TODAY; store.ME = ME; store.A = A;
   // The teacher form keeps the two rates; this brings back what was last saved.
@@ -416,6 +416,30 @@
   link({ id: 'PL-109', title: 'Session #3008', customer: 'Student A', purpose: 'Session', amount: 62, status: 'Active', gw: '', method: '', date: '2026-11-30', payout: false, refunded: 0, lec: 3008 });
   link({ id: 'PL-110', title: 'Session #3005', customer: 'Student E', purpose: 'Session', amount: 17, status: 'Active', gw: '', method: '', date: '2026-11-30', payout: false, refunded: 0, lec: 3005 });
 
+  // Refunds the demo starts with (invented data, like everything else here): one
+  // already recorded on a payment link, a class cancelled with the money given
+  // back, a no-show refunded in full, and a duplicate payment — the last three
+  // wait in the Refunds tab for the entry their Record button writes.
+  (function () {
+    var p3 = store.links.filter(function (x) { return x.id === 'PL-103'; })[0];
+    var e0 = store.postOp('refund', { type: 'refund', ref: 'PL-103', label: 'Refund PL-103' }, '2026-12-18',
+      'Refund recorded — Student I — duplicate bundle payment', [{ acct: A.stud, dr: 32 }, { acct: A.bank, cr: 32 }]);
+    p3.refunded = 32; p3.refunds = [{ a: 32, e1: e0, date: '2026-12-18', by: 'Staff B' }];
+
+    var c1 = store.lectures.filter(function (x) { return x.n === 3003; })[0];
+    c1.status = 'Cancelled'; c1._seen = 'Cancelled'; c1.cancelWhy = 'Cancelled'; c1.cancelAt = '2026-12-25';
+    c1.cancelMoney = 'refund'; c1.cancelAmount = 32;
+    store.addRefund({ customer: 'Student C', lec: 3003, amount: 32, gross: 32, reason: 'Class cancelled — money back to the student', date: '2026-12-25', by: 'Staff B', source: 'class' });
+
+    var c2 = store.lectures.filter(function (x) { return x.n === 3005; })[0];
+    c2.status = 'Cancelled'; c2._seen = 'Cancelled'; c2.noShow = true; c2.cancelWhy = 'No-show'; c2.cancelAt = '2026-12-26';
+    c2.pay = 'Paid 17.000'; c2.paidAmount = 17;
+    c2.cancelMoney = 'refund'; c2.cancelAmount = 17;
+    store.addRefund({ customer: 'Student E', lec: 3005, amount: 17, gross: 17, reason: 'No-show — full refund', date: '2026-12-26', by: 'Staff A', source: 'class' });
+
+    store.addRefund({ customer: 'Student M', lec: null, amount: 15, gross: 15, reason: 'Duplicate payment link (PL-108 after PL-107)', date: '2026-12-26', by: 'Staff A', source: 'duplicate' });
+  })();
+
   // ── bundles, grants and the student's hours balance ─────────────────────
   // A bundle is a name, a number of hours and a price. Paying a class's link
   // grants the class's bundle to the student; the class then spends its hours.
@@ -438,6 +462,23 @@
     return 'custom';
   };
   store.grants = [];   // one per paid bundle link: { id, customer, bundle, hours, price, date, link }
+  // Refunds (owner 2026-12-26): the Refunds tab owns them. A refund that a screen
+  // decides — a cancelled class, a no-show, a duplicate payment — lands here as
+  // "awaiting record" and the Record button writes its entry. A refund made on a
+  // payment link already wrote its entry, so it shows as recorded.
+  store.addRefund = function (o) {
+    store.refunds = store.refunds || [];
+    var key = o.key || ('R-' + (store._ref = (store._ref || 0) + 1));
+    store.refunds.push({
+      key: key, customer: o.customer, lec: o.lec || null, amount: r3(o.amount || 0),
+      gross: o.gross != null ? r3(o.gross) : null, reason: o.reason || '',
+      date: o.date || TODAY, by: o.by || ME, entry: o.entry || null, source: o.source || 'class'
+    });
+    return key;
+  };
+  store.refundRow = function (key) {
+    return (store.refunds || []).filter(function (r) { return r.key === key; })[0];
+  };
   store.moves = [];    // what moved the student's hours, in order: the customer card reads this
   store.grantBundle = function (customer, bundleName, linkId, date) {
     var b = store.bundle(bundleName); if (!b) return null;
@@ -589,6 +630,7 @@
   // A class that is NOT on a bundle is an open question: nothing is guessed here.
   store.payLink = function (p) {
     var l = p.lec ? store.lectures.filter(function (x) { return x.n === p.lec; })[0] : null;
+    var dupOf = (l && l.paidBy && l.paidBy !== p.id) ? l.paidBy : null;
     var res = { entry: null, paid: false, granted: null, used: false, student: null, blocked: null };
     if (l && !l.bundle) { res.blocked = 'not-on-bundle'; return res; }
     var up = p.gw === 'Deema' ? A.deema : A.payzah;
@@ -609,6 +651,14 @@
     }
     if (!l) return res;
     l.pay = 'Paid ' + money(p.amount); l.paidBy = p.id; l.paidAmount = p.amount; res.paid = true;
+    // The class was already paid by another link: this second payment is a duplicate
+    // and goes back, so it lands in Refunds waiting for its entry.
+    if (dupOf) {
+      res.refund = store.addRefund({
+        customer: p.customer, lec: l.n, amount: p.amount, gross: p.amount,
+        reason: 'Duplicate payment link (' + p.id + ' after ' + dupOf + ')', date: TODAY, by: ME, source: 'duplicate'
+      });
+    }
     res.granted = store.grantBundle(l.student, l.bundle, p.id, p.date);
     l.grant = res.granted ? res.granted.id : null;
     if (!l.rec.student && !l.imported && l.price > 0) {
@@ -706,8 +756,14 @@
       // Any other answer: the hours the link granted go with the money.
       if (l.grant) res.voided = store.voidGrant(l.grant, 'Class #' + l.n + ' cancelled');
       if (choice === 'refund') {
-        res.entry = store.postOp('refund_rev', { type: 'lecture', ref: l.n, label: 'Lectures #' + l.n }, TODAY, 'Class #' + l.n + ' cancelled — refund ' + money(give) + ' (' + l.student + ')' + (give < paid ? ' of ' + money(paid) : ''),
-          [{ acct: store.def.refund_rev[0], dr: give }, { acct: store.def.refund_rev[1], cr: give }]);
+        // The money goes back to the student here; the entry that says so is written
+        // in Refunds, by Record, once it has been checked against the bank or gateway.
+        res.refund = store.addRefund({
+          customer: l.student, lec: l.n, amount: give, gross: paid,
+          reason: (l.noShow ? 'No-show' : 'Class cancelled') + ' — money back to the student',
+          date: TODAY, by: ME, source: 'class'
+        });
+        l.refundRow = res.refund;
       } else if (choice === 'keep') {
         res.entry = store.postOp('cancel_kept', { type: 'lecture', ref: l.n, label: 'Lectures #' + l.n }, TODAY, 'Class #' + l.n + ' cancelled — money kept (' + l.student + ')',
           [{ acct: store.def.cancel_kept[0], dr: paid }, { acct: store.def.cancel_kept[1], cr: paid }]);
@@ -724,6 +780,10 @@
   store.undoCancel = function (n) {
     var l = store.lectures.filter(function (x) { return x.n === n; })[0];
     if (!l || l.status !== 'Cancelled') return null;
+    if (l.refundRow) {
+      store.refunds = (store.refunds || []).filter(function (r) { return r.key !== l.refundRow; });
+      l.refundRow = null;
+    }
     if (l.cancelEntry) { store.remove(l.cancelEntry, 'Cancel undone on class #' + n); l.cancelEntry = null; }
     if (l.cancelVoidedGrant) { store.restoreGrant(l.cancelVoidedGrant); l.cancelVoidedGrant = null; }
     if (l.cancelPaidTeacher) {
