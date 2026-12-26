@@ -711,7 +711,7 @@
         [t.def.label].concat(t.def.tag ? [h('span', { class: 'an-tag', text: t.def.tag })] : [])));
     });
     // Owner (2026-12-26): each screen shows only its own action at the top.
-    var HEAD = { paylinks: ['+ Payment link', ''], entries: ['+ Add entry', '#btnAddEntry'], expenses: ['+ Add expense', '#btnAddExp'], employees: ['+ Add employee', ''] };
+    var HEAD = { paylinks: ['+ Payment link', '#btnNewLink'], entries: ['+ Add entry', '#btnAddEntry'], expenses: ['+ Add expense', '#btnAddExp'], employees: ['+ Add employee', ''] };
     var headActs = [];
     if (HEAD[current]) headActs.push(h('button', { class: 'an-btn primary', 'data-top': HEAD[current][0], text: HEAD[current][0], onclick: function () {
       var target = HEAD[current][1];
