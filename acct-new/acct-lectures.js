@@ -29,11 +29,13 @@
   function discAmt(l) { return r3(l.price - net(l)); }
 
   function pressStudent(l) {
-    if (!(l.price > 0)) { J.toast('Enter the class price first'); return; }
-    var n = net(l), d = discAmt(l);
-    J.bookModal({ title: 'Book revenue: class #' + l.n, key: 'student', amounts: [n, d, l.price], note: l.student + ' / dated ' + l.date + ' (class date)', onConfirm: function (lines) {
-      l.rec.student = S.postOp('student', { type: 'lecture', ref: l.n, label: 'Lectures #' + l.n }, l.date, 'Class #' + l.n + ' revenue (' + l.student + ')', lines);
-      J.toast('Revenue booked, dated ' + l.date); S.emit(); } });
+    // One path for every class: an entry per student, in his own name (review
+    // 2026-12-26 — a class with two students booked its revenue twice).
+    if (!(l.price > 0) && !S.studentsOf(l).some(function (s) { return s.price > 0; })) { J.toast('Enter the class price first'); return; }
+    var posted = S.bookStudents(l);
+    if (!posted.length) { J.toast('Nothing to book: every student on this class already has his entry'); return; }
+    J.toast('Revenue booked for ' + posted.length + ' student' + (posted.length > 1 ? 's' : '') + ' — ' + posted.join(', '));
+    S.emit();
   }
   function pressTeacher(l) {
     if (!(l.tamt > 0)) { J.toast('Enter the teacher amount first'); return; }
@@ -49,6 +51,11 @@
       var b = S.bills.filter(function (x) { return x.lec === l.n; })[0];
       if (b && b.paid > 0) { J.toast('This bill is already paid in Payable. Undo that transfer first.'); return; }
       if (b) { if (b.eCancel) S.remove(b.eCancel, 'Teacher bill removed with undo'); S.bills.splice(S.bills.indexOf(b), 1); }
+    }
+    if (what === 'student') {
+      var gone = S.unbookStudents(l, 'Undo revenue on class #' + l.n);
+      J.toast(gone.length ? 'Revenue taken back — ' + gone.join(', ') : 'Nothing to undo');
+      S.emit(); return;
     }
     S.remove(l.rec[what], 'Undo ' + what + ' on class #' + l.n);
     l.rec[what] = null; S.emit();
@@ -153,3 +160,4 @@
   s.src = 'acct-new/acct-newclass.js?v=4';
   document.head.appendChild(s);
 })();
+
