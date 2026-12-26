@@ -31,6 +31,9 @@
  '.jm-ps select.jm-ps-src{min-width:210px;max-width:100%}',
  '.jm-ps .jm-net{color:#4ADE80;flex-basis:100%;padding-left:66px}',
  '.jm-ps .jm-ps-amt{color:#9BA3C2;font-size:.74rem;white-space:nowrap;flex-basis:100%;padding-left:66px}',
+ '.jm-ps-l3{display:flex;gap:8px;align-items:center;font-size:.78rem;color:#C7CCE0;margin-top:5px;padding-left:66px;flex-wrap:wrap}',
+ '.jm-ps-l3 input[type=text]{min-width:170px}',
+ '.jm-ps-l3 input[type=file]{font-size:.72rem;max-width:210px}',
  '.jm-ps-msg{font-size:.75rem;margin:8px 0 0}',
  '.jm-ps-msg.bad{color:#FBBF24}',
  '.jm-ps-msg.ok{color:#4ADE80}',
@@ -107,7 +110,7 @@
  host.id = 'jmPaySource';
  host.innerHTML =
  '<h5>Price and payment — per student *</h5>' +
- '<p class="jm-ps-hint">Each student on this appointment is charged on his own: his own price, his own discount, and his own way of paying.</p>' +
+ '<p class="jm-ps-hint">Each student on this appointment is charged on his own: his own price, his own discount, and his own way of paying — from his balance, a payment link, cash or bank, Deema or Wamd.</p>' +
  '<div id="jmPsRows"></div>' +
  '<p class="jm-ps-msg bad" id="jmPsMsg">Pick how each student pays.</p>';
  return host;
@@ -126,16 +129,17 @@
  add('link:' + b.name, 'Payment link — ' + b.name + ' ' + b.hours + ' h ' + money(b.price));
  });
  add('link:__single', 'Payment link — single hours (' + money(singlePrice(1)) + ' first, ' + money(singlePrice(2) - singlePrice(1)) + ' after)');
+ add('cash', 'Collected in cash');
+ add('bank', 'Collected in bank');
+ add('deema', 'Paid by Deema');
+ add('wamd', 'Paid by Wamd');
  sel.value = s.src || '';
  sel.addEventListener('change', function () {
  s.src = sel.value;
  var parts = sel.value.split(':');
  s.kind = parts[0] || '';
  s.bundle = parts[1] || '';
- var hr = host.querySelector('[data-hours="' + s.idx + '"]');
- if (hr) hr.style.display = s.bundle === '__single' ? '' : 'none';
- var hl = host.querySelector('[data-hourslbl="' + s.idx + '"]');
- if (hl) hl.style.display = s.bundle === '__single' ? '' : 'none';
+ syncRow(host, s);
  paintAmt(host, s);
  setMsg(host);
  lock(host);
@@ -147,11 +151,32 @@
  var el = host.querySelector('[data-amt="' + s.idx + '"]');
  if (!el) return;
  if (s.kind === 'bal') el.textContent = money(netOf(s)) + ' KWD leaves his ' + s.bundle + ' balance';
+ else if (s.kind === 'cash' || s.kind === 'bank') el.textContent = money(netOf(s)) + ' KWD collected in ' + s.kind;
+ else if (s.kind === 'deema') el.textContent = money(netOf(s)) + ' KWD paid by Deema';
+ else if (s.kind === 'wamd') el.textContent = money(netOf(s)) + ' KWD paid by Wamd';
  else if (s.bundle === '__single') el.textContent = 'Link for ' + money(singlePrice(s.hours || 1)) + ' KWD';
  else if (s.kind === 'link') {
  var b = bundles().filter(function (x) { return x.name === s.bundle; })[0];
  el.textContent = 'Link for ' + (b ? money(b.price) + ' KWD' : '');
  } else el.textContent = '';
+ }
+
+ function syncRow(host, s) {
+ var single = s.bundle === '__single';
+ var hr = host.querySelector('[data-hours="' + s.idx + '"]');
+ if (hr) hr.style.display = single ? '' : 'none';
+ var hl = host.querySelector('[data-hourslbl="' + s.idx + '"]');
+ if (hl) hl.style.display = single ? '' : 'none';
+ var l3 = host.querySelector('[data-l3="' + s.idx + '"]');
+ var needRef = s.kind === 'deema' || s.kind === 'wamd';
+ var needProof = s.kind === 'cash' || s.kind === 'bank';
+ if (l3) l3.style.display = (needRef || needProof) ? 'flex' : 'none';
+ var rb = host.querySelector('[data-refwrap="' + s.idx + '"]');
+ if (rb) rb.style.display = needRef ? 'flex' : 'none';
+ var rl = host.querySelector('[data-reflbl="' + s.idx + '"]');
+ if (rl) rl.textContent = s.kind === 'wamd' ? 'Wamd reference' : 'Deema order number *';
+ var pb = host.querySelector('[data-proofwrap="' + s.idx + '"]');
+ if (pb) pb.style.display = needProof ? 'flex' : 'none';
  }
 
  function rowFor(host, s) {
@@ -195,7 +220,29 @@
  var amt = document.createElement('span'); amt.className = 'jm-ps-amt'; amt.setAttribute('data-amt', String(s.idx));
  l2.appendChild(amt);
 
- row.appendChild(l1); row.appendChild(l2);
+ var l3 = document.createElement('div');
+ l3.className = 'jm-ps-l3';
+ l3.setAttribute('data-l3', String(s.idx));
+ l3.style.display = 'none';
+ var refWrap = document.createElement('span');
+ refWrap.style.cssText = 'display:none;gap:6px;align-items:center';
+ refWrap.setAttribute('data-refwrap', String(s.idx));
+ var rl = document.createElement('span'); rl.className = 'jm-ps-lbl'; rl.setAttribute('data-reflbl', String(s.idx)); rl.textContent = 'Deema order number *';
+ var ri = document.createElement('input');
+ ri.type = 'text'; ri.placeholder = 'e.g. DM-104822'; ri.value = s.ref || '';
+ ri.addEventListener('input', function () { s.ref = ri.value.trim(); setMsg(host); lock(host); });
+ refWrap.appendChild(rl); refWrap.appendChild(ri);
+ var proofWrap = document.createElement('span');
+ proofWrap.style.cssText = 'display:none;gap:6px;align-items:center';
+ proofWrap.setAttribute('data-proofwrap', String(s.idx));
+ var pl = document.createElement('span'); pl.className = 'jm-ps-lbl'; pl.textContent = 'Proof';
+ var pi = document.createElement('input');
+ pi.type = 'file'; pi.accept = '.pdf,.jpg,.jpeg,.png,.webp';
+ pi.addEventListener('change', function () { s.proof = !!(pi.files && pi.files.length); paintAmt(host, s); });
+ proofWrap.appendChild(pl); proofWrap.appendChild(pi);
+ l3.appendChild(refWrap); l3.appendChild(proofWrap);
+
+ row.appendChild(l1); row.appendChild(l2); row.appendChild(l3);
  return row;
  }
 
@@ -220,26 +267,31 @@
  var old = state.students || [];
  state.students = names.map(function (n, i) {
  var o = old[i];
- return { idx: i, name: n, price: o && o.price != null ? o.price : base, disc: o ? o.disc : 0, discType: o ? o.discType : '%', src: o ? o.src : '', kind: o ? o.kind : '', bundle: o ? o.bundle : '', hours: o ? o.hours : 1 };
+ return { idx: i, name: n, price: o && o.price != null ? o.price : base, disc: o ? o.disc : 0, discType: o ? o.discType : '%', src: o ? o.src : '', kind: o ? o.kind : '', bundle: o ? o.bundle : '', hours: o ? o.hours : 1, ref: o ? o.ref : '', proof: o ? o.proof : false };
  });
  state.key = key;
  box.innerHTML = '';
  state.students.forEach(function (s) { box.appendChild(rowFor(host, s)); });
- state.students.forEach(function (s) { paintNet(host, s); paintAmt(host, s); });
+ state.students.forEach(function (s) { paintNet(host, s); paintAmt(host, s); syncRow(host, s); });
  } else {
  state.students.forEach(function (s) { s.name = names[s.idx]; paintNet(host, s); });
  }
  }
 
+ var MANUAL = ['cash', 'bank', 'deema', 'wamd'];
  function ready() {
- return state.students.length > 0 && state.students.every(function (s) { return s.kind && s.bundle; });
+ return state.students.length > 0 && state.students.every(function (s) {
+ if (!s.kind) return false;
+ if (MANUAL.indexOf(s.kind) > -1) return s.kind !== 'deema' || !!s.ref;
+ return !!s.bundle;
+ });
  }
 
  function setMsg(host) {
  var msg = host.querySelector('#jmPsMsg');
  if (!msg) return;
  if (!state.students.length) { msg.className = 'jm-ps-msg bad'; msg.textContent = 'Pick the student first.'; return; }
- var missing = state.students.filter(function (s) { return !(s.kind && s.bundle); }).map(function (s) { return s.name; });
+ var missing = state.students.filter(function (s) { return !s.kind || (!(MANUAL.indexOf(s.kind) > -1) && !s.bundle) || (s.kind === 'deema' && !s.ref); }).map(function (s) { return s.name; });
  if (missing.length) { msg.className = 'jm-ps-msg bad'; msg.textContent = 'Pick how ' + missing.join(' and ') + ' pays.'; return; }
  msg.className = 'jm-ps-msg ok';
  msg.textContent = 'Every student has a way to pay.';
@@ -295,7 +347,7 @@
  guardSubmit(host);
  }
  if (isNewForm()) {
- ['apptQuoteLine', 'apptChargeToggle', 'apptCustomWrap', 'apptDiscountWrap'].forEach(function (id) {
+ ['apptQuoteLine', 'apptChargeToggle', 'apptCustomWrap', 'apptDiscountWrap', 'apptBalanceChip', 'apptGrantField', 'apptCollectToggle', 'apptCreditBox', 'apptLinkOpts', 'apptWhoPaysField', 'apptSplitCheck', 'apptSplitWrap', 'apptDeemaWrap', 'apptMoneyAcctField', 'apptProofWrap'].forEach(function (id) {
  var el = document.getElementById(id);
  if (el && el.style.display !== 'none') el.style.display = 'none';
  });
@@ -329,7 +381,7 @@
  b.payment_students = state.students.map(function (s) {
  var link = s.kind === 'link';
  var amount = link ? (s.bundle === '__single' ? singlePrice(s.hours || 1) : ((bundles().filter(function (x) { return x.name === s.bundle; })[0] || {}).price || 0)) : netOf(s);
- return { name: s.name, price: s.price, discount: s.disc || 0, discount_type: s.discType, net: netOf(s), payment_source: s.kind, payment_bundle: s.bundle, payment_hours: link && s.bundle === '__single' ? (s.hours || 1) : null, payment_amount: r3(amount) };
+ return { name: s.name, price: s.price, discount: s.disc || 0, discount_type: s.discType, net: netOf(s), payment_source: s.kind, payment_bundle: s.bundle || null, payment_hours: link && s.bundle === '__single' ? (s.hours || 1) : null, payment_amount: r3(amount), payment_ref: s.ref || null, payment_proof: !!s.proof };
  });
  b.payment_total = r3(state.students.reduce(function (t, s) { return t + netOf(s); }, 0));
  b.payment_source = state.students.every(function (s) { return s.kind === 'balance'; }) ? 'balance' : 'per_student';
