@@ -37,25 +37,118 @@
 
   function defaults(el) {
     if (!draft) { draft = {}; Object.keys(S.def).forEach(function (k) { draft[k] = S.def[k].slice(); }); }
-    el.appendChild(h('p', { class: 'an-note', text: 'The main account for every operation. A change applies to NEW entries only; old entries never change. Each booking dialog shows these accounts and lets you change one for that entry only.' }));
+    el.appendChild(h('p', { class: 'an-note', text: 'Every operation the books post by themselves is already a row here — nobody adds those, and they cannot be deleted, because an entry that posts itself must always know its accounts. Set the account on each line; a change applies to NEW entries only and old entries never change. The rows you add are yours: keep them, book them, delete them.' }));
     var tb = h('tbody');
     Object.keys(S.OPS).forEach(function (k) {
-      var op = S.OPS[k], cell = h('div', {});
+      var op = S.OPS[k];
+      if (op.noEntry) {
+        tb.appendChild(h('tr', { 'data-op': k }, [
+          h('td', { class: 'an-nowrap' }, [h('span', { text: op.label }), h('span', { class: 'an-badge', text: 'No entry', style: 'margin-left:6px' })]),
+          h('td', {}, [h('span', { class: 'an-note', style: 'margin:0', text: 'The hours move on the student\u2019s balance; the books write nothing.' })])]));
+        return;
+      }
+      var cell = h('div', {});
       op.sides.forEach(function (side, i) {
         var sel = h('select', { class: 'an-select', 'data-op': k, 'data-line': i, style: 'max-width:260px' });
         S.coa.forEach(function (c) { var o = h('option', { text: c.full, value: c.full }); if (c.full === draft[k][i]) o.selected = true; sel.appendChild(o); });
         sel.addEventListener('change', function () { draft[k][i] = sel.value; });
-        cell.appendChild(h('div', { class: 'an-btnrow', style: 'margin:3px 0' }, [h('span', { class: 'an-badge ' + (side === 'Dr' ? 'info' : ''), text: side }), h('span', { style: 'min-width:150px', text: op.names[i] }), sel]));
+        var row = h('div', { class: 'an-btnrow', style: 'margin:3px 0;align-items:center' }, [
+          h('span', { class: 'an-badge ' + (side === 'Dr' ? 'info' : ''), text: side }),
+          h('span', { style: 'min-width:150px', text: op.names[i] }),
+          sel]);
+        if (!op.auto) row.appendChild(h('button', { class: 'an-btn small', text: '\u00d7', title: 'Remove this line', onclick: function () {
+          if (op.sides.length <= 2) { J.toast('An entry needs at least a Dr line and a Cr line'); return; }
+          op.sides.splice(i, 1); op.names.splice(i, 1); draft[k].splice(i, 1);
+          S.customOps[k].sides = op.sides.slice(); S.customOps[k].names = op.names.slice(); S.customOps[k].accts = draft[k].slice(); S.saveCustomOps();
+          J.toast('Line removed'); S.emit();
+        } }));
+        cell.appendChild(row);
       });
-      tb.appendChild(h('tr', { 'data-op': k }, [h('td', { class: 'an-nowrap' }, [h('div', { text: op.label }), op.custom ? h('span', { class: 'an-badge', text: 'Added' }) : null]), h('td', {}, [cell]),
-        h('td', {}, [op.custom ? h('button', { class: 'an-btn small danger', 'data-act': 'remove-op', text: 'Remove', onclick: function () { removeOperation(k); } }) : null])]));
+      if (!op.auto) cell.appendChild(h('button', { class: 'an-btn small', text: '+ Add a line', style: 'margin-top:4px', onclick: function () {
+        op.sides.push(op.sides[op.sides.length - 1] === 'Dr' ? 'Cr' : 'Dr');
+        op.names.push('New line');
+        draft[k].push(S.coa[0] ? S.coa[0].full : '');
+        S.customOps[k].sides = op.sides.slice(); S.customOps[k].names = op.names.slice(); S.customOps[k].accts = draft[k].slice(); S.saveCustomOps();
+        S.emit();
+      } }));
+      var nameCell = h('td', { class: 'an-nowrap' }, [
+        h('span', { text: op.label }),
+        h('span', { class: 'an-badge ' + (op.auto ? '' : 'info'), text: op.auto ? 'Automatic' : 'Yours', style: 'margin-left:6px' })]);
+      if (!op.auto) {
+        nameCell.appendChild(h('button', { class: 'an-btn small', text: 'Book', style: 'margin-left:8px', onclick: function () { bookCustom(k); } }));
+        nameCell.appendChild(h('button', { class: 'an-btn small danger', text: 'Delete', style: 'margin-left:4px', onclick: function () {
+          if (!window.confirm('Delete "' + op.label + '"? Its lines go with it.')) return;
+          S.removeCustomOp(k); draft = null; J.toast('Operation deleted'); S.emit();
+        } }));
+      }
+      tb.appendChild(h('tr', { 'data-op': k }, [nameCell, h('td', {}, [cell])]));
     });
-    el.appendChild(h('div', { class: 'an-tablewrap' }, [h('table', { class: 'an-table', id: 'anDefaults' }, [h('thead', {}, [h('tr', {}, [h('th', { text: 'Operation' }), h('th', { text: 'Default accounts' }), h('th', { text: '' })])]), tb])]));
-    el.appendChild(h('div', { class: 'an-btnrow' }, [h('button', { class: 'an-btn primary', id: 'btnAddOperation', text: '+ Add an operation', onclick: addOperation }),
+    el.appendChild(h('div', { class: 'an-tablewrap' }, [h('table', { class: 'an-table', id: 'anDefaults' }, [h('thead', {}, [h('tr', {}, [h('th', { text: 'Operation' }), h('th', { text: 'Default accounts' })])]), tb])]));
+    el.appendChild(h('div', { class: 'an-btnrow' }, [
       h('button', { class: 'an-btn primary', id: 'btnSaveDefaults', text: 'Save default accounts', onclick: function () {
-      Object.keys(draft).forEach(function (k) { S.def[k] = draft[k].slice(); }); draft = null; S.log('Default accounts changed', 'Applies to new entries only', 'Entries'); J.toast('Saved. New entries use these accounts.'); S.emit(); } }),
-      h('button', { class: 'an-btn', text: 'Discard changes', onclick: function () { draft = null; S.emit(); } })]));
+        Object.keys(draft).forEach(function (k) { S.def[k] = draft[k].slice(); if (S.customOps[k]) S.customOps[k].accts = draft[k].slice(); });
+        S.saveCustomOps(); draft = null; S.log('Default accounts changed', 'Applies to new entries only', 'Entries'); J.toast('Saved. New entries use these accounts.'); S.emit();
+      } }),
+      h('button', { class: 'an-btn', text: 'Discard changes', onclick: function () { draft = null; S.emit(); } }),
+      h('button', { class: 'an-btn', id: 'btnAddOp', text: '+ Add an operation', onclick: function () { addOpModal(); } })]));
   }
+
+  function addOpModal() {
+    var label = h('input', { class: 'an-input wide', id: 'newOpLabel', placeholder: 'e.g. Bank charges' });
+    var lines = h('div', {});
+    var rows = [];
+    function addLine(side, name) {
+      var sideS = h('select', { class: 'an-select' });
+      ['Dr', 'Cr'].forEach(function (s) { var o = h('option', { text: s, value: s }); if (s === side) o.selected = true; sideS.appendChild(o); });
+      var nameI = h('input', { class: 'an-input', value: name || '', placeholder: 'What the line is', style: 'max-width:170px' });
+      var acctS = h('select', { class: 'an-select', style: 'max-width:260px' });
+      S.coa.filter(function (c) { return !c.inactive; }).forEach(function (c) { acctS.appendChild(h('option', { text: c.full, value: c.full })); });
+      var r = h('div', { class: 'an-btnrow', style: 'margin:4px 0;align-items:center' }, [sideS, nameI, acctS]);
+      rows.push({ sideS: sideS, nameI: nameI, acctS: acctS });
+      lines.appendChild(r);
+    }
+    addLine('Dr', 'Expense');
+    addLine('Cr', 'Paid from');
+    var body = h('div', {}, [
+      h('p', { class: 'an-note', text: 'An operation of your own: name it, give it its lines, then press Book on its row whenever you need it.' }),
+      h('div', { class: 'an-field' }, [h('label', { text: 'Operation name' }), label]),
+      h('div', { class: 'an-field' }, [h('label', { text: 'Lines' }), lines]),
+      h('button', { class: 'an-btn small', text: '+ Add a line', onclick: function () { addLine('Dr', ''); } })]);
+    J.modal('Add an operation', body, [{ label: 'Cancel' }, { label: 'Add operation', cls: 'primary', fn: function () {
+      if (!label.value.trim()) { J.toast('Give the operation a name'); return false; }
+      var sides = [], names = [], accts = [];
+      rows.forEach(function (r) { sides.push(r.sideS.value); names.push(r.nameI.value.trim() || 'Line'); accts.push(r.acctS.value); });
+      if (sides.indexOf('Dr') < 0 || sides.indexOf('Cr') < 0) { J.toast('An entry needs at least one Dr and one Cr'); return false; }
+      S.addCustomOp(label.value.trim(), sides, names, accts);
+      draft = null; J.toast('Operation added'); S.emit();
+    } }]);
+  }
+
+  function bookCustom(k) {
+    var op = S.OPS[k];
+    var amt = h('input', { class: 'an-input', type: 'number', step: '0.001', min: '0' });
+    var date = h('input', { class: 'an-input', type: 'date', value: S.TODAY });
+    var memo = h('input', { class: 'an-input wide', value: op.label });
+    var body = h('div', {}, [
+      h('p', { class: 'an-note', text: op.sides.map(function (s, i) { return s + ' ' + op.names[i] + ' \u2014 ' + (S.def[k][i] || ''); }).join('  \u00b7  ') }),
+      h('div', { class: 'an-field' }, [h('label', { text: 'Amount (KWD)' }), amt]),
+      h('div', { class: 'an-field' }, [h('label', { text: 'Date' }), date]),
+      h('div', { class: 'an-field' }, [h('label', { text: 'Memo' }), memo])]);
+    J.modal('Book ' + op.label, body, [{ label: 'Cancel' }, { label: 'Book entry', cls: 'primary', fn: function () {
+      var a = r3(parseFloat(amt.value));
+      if (!(a > 0)) { J.toast('Type an amount'); return false; }
+      var drs = op.sides.filter(function (s) { return s === 'Dr'; }).length;
+      var crs = op.sides.filter(function (s) { return s === 'Cr'; }).length;
+      var lines = [];
+      op.sides.forEach(function (s, i) {
+        var v = r3(a / (s === 'Dr' ? drs : crs));
+        var l = { acct: S.def[k][i] }; l[s === 'Dr' ? 'dr' : 'cr'] = v; lines.push(l);
+      });
+      S.post({ type: 'manual', ref: '', label: op.label }, date.value || S.TODAY, memo.value || op.label, lines);
+      J.toast('Entry booked'); S.emit();
+    } }]);
+  }
+
   function voidModal(e) {
     var why = h('input', { class: 'an-input wide', id: 'vdWhy', placeholder: 'Why is this entry voided?' });
     var b = h('div', {}, [h('p', { class: 'an-note', text: 'Voiding keeps the row, struck through, with your reason \u2014 nothing is deleted. The figures stop counting it.' }), h('div', { class: 'an-field' }, [h('label', { text: 'Reason' }), why])]);
