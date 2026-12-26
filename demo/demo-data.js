@@ -710,7 +710,7 @@
             var total = totalHours(id).toFixed(1) + ' h';
             for (var bi = 0; bi < badges.length; bi++) {
                 var bn = badges[bi];
-                if (bn.children.length === 0 && /^\d+(\.\d+)? h$/.test(bn.textContent.trim()) && !el.contains(bn)) bn.textContent = total;
+                if (bn.children.length === 0 && /^\d+(\.\d+)? h$/.test(bn.textContent.trim()) && !el.contains(bn) && !(bn.closest && bn.closest('.jm-g-card'))) bn.textContent = total;
             }
         }
     }
@@ -726,4 +726,14 @@
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
     else start();
+})();
+
+/* The student's own page now carries his grants (owner decision 2026-12-26: the
+   general Subscriptions list has no place of its own). Loaded from here so the
+   shell's index.html needs no new tag. */
+(function () {
+    if (document.querySelector('script[src="/demo/customer-grants.js"]')) return;
+    var s = document.createElement('script');
+    s.src = '/demo/customer-grants.js';
+    document.head.appendChild(s);
 })();
