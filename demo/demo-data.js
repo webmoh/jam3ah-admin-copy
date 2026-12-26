@@ -764,6 +764,6 @@
 (function () {
     if (document.querySelector('script[src^="/demo/appt-class-actions.js"]')) return;
     var t = document.createElement('script');
-    t.src = '/demo/appt-class-actions.js?v=1';
+    t.src = '/demo/appt-class-actions.js?v=2';
     document.head.appendChild(t);
 })();
