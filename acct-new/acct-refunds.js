@@ -49,7 +49,7 @@
             (p.refunds || []).forEach(function (r, i) {
                 out.push({
                     key: 'PL|' + p.id + '|' + i, kind: 'link',
-                    customer: p.customer, lec: p.lec || null,
+                    customer: p.customer, lec: p.lec || null, linkId: p.id,
                     classText: p.lec ? '#' + p.lec : (p.title || p.id),
                     amount: r.a, gross: p.amount,
                     reason: 'Refund on payment link ' + p.id,
@@ -91,9 +91,17 @@
         var st = S();
         if (!st || row.entry) return;
         if (!(row.amount > 0)) { toast('This refund has no amount to book.'); return; }
+        // The money leaves the account it is sitting in: the bank when the payout has
+        // already reached it, otherwise the gateway that collected it — the same pair
+        // the Refund button on Payment links uses (review 2026-12-26).
+        var outAcct = st.def.refund[1];
+        if (row.kind === 'link' && row.linkId) {
+            var p = (st.links || []).filter(function (x) { return x.id === row.linkId; })[0];
+            if (p && !p.payout) outAcct = (p.gw === 'Deema' ? st.A.deema : st.A.payzah);
+        }
         var id = st.postOp('refund', { type: 'refund', ref: row.lec || row.key, label: 'Refund ' + (row.lec ? '#' + row.lec : row.key) },
             st.TODAY, 'Refund recorded — ' + row.customer + (row.lec ? ' — class #' + row.lec : '') + ' (' + row.reason + ')',
-            [{ acct: st.def.refund[0], dr: row.amount }, { acct: st.def.refund[1], cr: row.amount }]);
+            [{ acct: st.def.refund[0], dr: row.amount }, { acct: outAcct, cr: row.amount }]);
         if (row.kind === 'class') {
             var l = st.lectures.filter(function (x) { return x.n === row.lec; })[0];
             if (l) { l.cancelEntry = id; l.refundRow = null; }
