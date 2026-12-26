@@ -329,10 +329,13 @@
   // Dr 4800 Discounts / Cr 2100 Student credit. The class that later uses the
   // hours still earns its revenue gross, so the discount is counted once.
   store.OPS.free_grant = { label: 'Free grant (100% discount)', sides: ['Dr', 'Cr'], names: ['Discounts', 'Student credit'] };
+  // Owner (2026-12-26): extra time that the student's own hours pay for moves the
+  // balance and writes nothing — the row is here so the table is complete.
+  store.OPS.extra_balance = { label: 'Extra time from the student\u2019s balance — no entry', sides: [], names: [], noEntry: true };
   store.def = {
     link_Payzah: [A.payzah, A.stud], link_Deema: [A.deema, A.stud], payout_Payzah: [A.bank, A.fee, A.payzah], payout_Deema: [A.bank, A.fee, A.deema],
     wamd: [A.bank, A.fee, A.stud], student: [A.stud, A.disc, A.rev], teacher: [A.tcost, A.tpay], transfer: [A.tpay, A.bank], refund: [A.stud, A.bank], refund_rev: [A.refrev, A.stud], bill_cancel: [A.tpay, A.tcost],
-    topup: [A.cash, A.stud], cancel_kept: [A.stud, A.rev], extra_cash: [A.cash, A.rev], extra_link: [A.payzah, A.rev], free_grant: [A.disc, A.stud]
+    topup: [A.cash, A.stud], cancel_kept: [A.stud, A.rev], extra_cash: [A.cash, A.rev], extra_link: [A.payzah, A.rev], free_grant: [A.disc, A.stud], extra_balance: []
   };
   store.CATS.forEach(function (c) { store.OPS['expense_' + c] = { label: 'Expense: ' + c, sides: ['Dr', 'Cr'], names: ['Expense', 'Paid from'] }; store.def['expense_' + c] = [A.exp, A.bank]; });
   // Every operation above happens by itself, so every one of them is locked in the
