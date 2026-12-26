@@ -530,7 +530,7 @@
             { date: '23 Dec 2026', what: 'Quick support bundle — 3.0 h', pool: 'quick',  h: 3.0,  k: 48.000,  kind: 'credit' }
         ]
     };
-    var POOL_LABEL = { normal: 'Normal hours', quick: 'Quick support', focus: 'Focus' };
+    var POOL_LABEL = { normal: 'Normal hours', quick: 'Quick support', focus: 'Focus', progress: 'Progress', custom: 'Custom plan' };
 
     function f3(n) { return Number(n).toFixed(3); }
     function h1(n) { return Number(n).toFixed(1); }
@@ -544,8 +544,67 @@
         return { granted: g, used: u, left: g - u, paid: paid, spent: spent, moneyLeft: paid - spent, pools: pools };
     }
 
+    // The panel's own paid-link flow (acct-new/acct-core.js → store.payLink) writes
+    // its hours movements into the store. They are shown here as the same rows, so
+    // a bundle granted by a paid link and the class that spent its hours both land
+    // on the customer's card.
+    var CUST = [];
+    function loadCust() {
+        try {
+            fetch('/api/customers').then(function (r) { return r.json(); }).then(function (d) {
+                CUST = Array.isArray(d) ? d : (d.customers || []);
+                paint();
+                syncListRows();
+            }).catch(function () {});
+        } catch (e) {}
+    }
+    function liveMoves(customerId) {
+        var S = window.JamAcctNew && window.JamAcctNew.store;
+        if (!S || !S.moves || !S.moves.length) return [];
+        var cust = CUST.filter(function (c) { return String(c.id) === String(customerId); })[0];
+        var name = cust ? cust.name : null;
+        if (!name) return [];
+        return S.moves.filter(function (m) { return !name || m.customer === name; }).map(function (m) {
+            var d = new Date(m.date + 'T00:00:00');
+            var label = isNaN(d) ? m.date : ('0' + d.getDate()).slice(-2) + ' ' + ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()] + ' ' + d.getFullYear();
+            return { date: label, what: m.what, pool: m.pool, h: m.h, k: m.k, kind: m.kind };
+        });
+    }
+
+    function totalHours(customerId) {
+        var moves = (MOVES[customerId] || []).concat(liveMoves(customerId));
+        var t = 0;
+        moves.forEach(function (m) { t += m.h; });
+        return Math.round(t * 10) / 10;
+    }
+
+    // The customers list prints its own hours column from the demo record. When the
+    // paid-link flow moves hours, the list has to agree with the card.
+    function syncListRows() {
+        if (!CUST.length) return;
+        var rows = document.querySelectorAll('#view-customers tbody tr');
+        for (var i = 0; i < rows.length; i++) {
+            var id = rows[i].getAttribute('data-id');
+            if (!id) {
+                var nm = rows[i].querySelector('.td-name');
+                var found = nm ? CUST.filter(function (c) { return c.name === nm.textContent.trim(); })[0] : null;
+                if (!found) continue;
+                id = found.id;
+            }
+            var t = totalHours(id);
+            var cells = rows[i].querySelectorAll('td');
+            for (var j = 0; j < cells.length; j++) {
+                if (/^\d+(\.\d+)? h$/.test(cells[j].textContent.trim())) {
+                    var want = t.toFixed(1) + ' h';
+                    if (cells[j].textContent.trim() !== want) cells[j].textContent = want;
+                    break;
+                }
+            }
+        }
+    }
+
     function card(customerId, customerName) {
-        var moves = (MOVES[customerId] || []).slice().sort(function (a, b) { return new Date(a.date) - new Date(b.date); });
+        var moves = (MOVES[customerId] || []).concat(liveMoves(customerId)).sort(function (a, b) { return new Date(a.date) - new Date(b.date); });
         if (!moves.length) return null;
         var s = summary(moves);
 
@@ -630,6 +689,7 @@
     }
 
     function paint() {
+        syncListRows();
         var modal = document.getElementById('customerDetailModal');
         if (!modal || !modal.classList.contains('active')) return;
         var body = document.getElementById('custDetailBody');
@@ -638,15 +698,25 @@
         if (!id) return;
         hideVendorRows(body);
         var existing = body.querySelector('.jm-bal-card');
-        if (existing && existing.getAttribute('data-balance-for') === String(id)) return;
+        var sig = String((liveMoves(id) || []).length);
+        if (existing && existing.getAttribute('data-balance-for') === String(id) && existing.getAttribute('data-live') === sig) return;
         if (existing) existing.remove();
         var el = card(id, '');
         if (el) {
+            el.setAttribute('data-live', sig);
             body.insertBefore(el, body.firstChild);
+            // the window's own header badge still prints the old hours — keep it honest
+            var badges = modal.querySelectorAll('*');
+            var total = totalHours(id).toFixed(1) + ' h';
+            for (var bi = 0; bi < badges.length; bi++) {
+                var bn = badges[bi];
+                if (bn.children.length === 0 && /^\d+(\.\d+)? h$/.test(bn.textContent.trim()) && !el.contains(bn)) bn.textContent = total;
+            }
         }
     }
 
     function start() {
+        loadCust();
         paint();
         new MutationObserver(function () {
             if (window.__jmBalPending) return;
