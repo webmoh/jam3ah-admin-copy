@@ -275,11 +275,50 @@
     bill_cancel: { label: 'Cancel teacher bill (reversing entry)', sides: ['Dr', 'Cr'], names: ['Teacher payables', 'Teacher cost'] },
     refund_rev: { label: 'Refund of revenue', sides: ['Dr', 'Cr'], names: ['Revenue', 'Student credit'] }
   };
+  // Owner (2026-12-26): every operation the books post by themselves must already
+  // be a row in Entries -> Default accounts — nobody should have to add it. These
+  // are the ones the redesign posts automatically and the table did not carry yet.
+  store.OPS.topup = { label: 'Top-up or grant paid in (cash / bank / Deema / Wamd)', sides: ['Dr', 'Cr'], names: ['Received into', 'Student credit'] };
+  store.OPS.cancel_kept = { label: 'Class cancelled — money kept', sides: ['Dr', 'Cr'], names: ['Student credit', 'Revenue'] };
+  store.OPS.extra_cash = { label: 'Extra time paid (cash / Deema / Wamd)', sides: ['Dr', 'Cr'], names: ['Received into', 'Revenue'] };
+  store.OPS.extra_link = { label: 'Extra time paid by link', sides: ['Dr', 'Cr'], names: ['Gateway (uncleared)', 'Revenue'] };
+  store.OPS.noshow = { label: 'No-show charged', sides: ['Dr', 'Cr'], names: ['Student credit', 'Revenue'] };
+  store.OPS.free_grant = { label: 'Free grant — no entry', sides: [], names: [], noEntry: true };
   store.def = {
     link_Payzah: [A.payzah, A.stud], link_Deema: [A.deema, A.stud], payout_Payzah: [A.bank, A.fee, A.payzah], payout_Deema: [A.bank, A.fee, A.deema],
-    wamd: [A.bank, A.fee, A.stud], student: [A.stud, A.disc, A.rev], teacher: [A.tcost, A.tpay], transfer: [A.tpay, A.bank], refund: [A.stud, A.bank], refund_rev: [A.refrev, A.stud], bill_cancel: [A.tpay, A.tcost]
+    wamd: [A.bank, A.fee, A.stud], student: [A.stud, A.disc, A.rev], teacher: [A.tcost, A.tpay], transfer: [A.tpay, A.bank], refund: [A.stud, A.bank], refund_rev: [A.refrev, A.stud], bill_cancel: [A.tpay, A.tcost],
+    topup: [A.cash, A.stud], cancel_kept: [A.stud, A.rev], extra_cash: [A.cash, A.rev], extra_link: [A.payzah, A.rev], noshow: [A.stud, A.rev], free_grant: []
   };
   store.CATS.forEach(function (c) { store.OPS['expense_' + c] = { label: 'Expense: ' + c, sides: ['Dr', 'Cr'], names: ['Expense', 'Paid from'] }; store.def['expense_' + c] = [A.exp, A.bank]; });
+  // Every operation above happens by itself, so every one of them is locked in the
+  // Default accounts table. What the owner adds there is his own: kept in
+  // localStorage so his rows survive a reload.
+  Object.keys(store.OPS).forEach(function (k) { store.OPS[k].auto = true; });
+  store.customOps = {};
+  try { store.customOps = JSON.parse(localStorage.getItem('jmCustomOps') || '{}') || {}; } catch (e) { store.customOps = {}; }
+  store.saveCustomOps = function () { try { localStorage.setItem('jmCustomOps', JSON.stringify(store.customOps)); } catch (e) {} };
+  store.loadCustomOps = function () {
+    Object.keys(store.customOps).forEach(function (k) {
+      var o = store.customOps[k];
+      store.OPS[k] = { label: o.label, sides: (o.sides || []).slice(), names: (o.names || []).slice(), auto: false };
+      store.def[k] = (o.accts || []).slice();
+    });
+  };
+  store.addCustomOp = function (label, sides, names, accts) {
+    var k = 'own_' + (store._own = (store._own || 0) + 1) + '_' + Date.now().toString(36);
+    store.customOps[k] = { label: label, sides: sides.slice(), names: names.slice(), accts: accts.slice() };
+    store.OPS[k] = { label: label, sides: sides.slice(), names: names.slice(), auto: false };
+    store.def[k] = accts.slice();
+    store.saveCustomOps();
+    return k;
+  };
+  store.removeCustomOp = function (k) {
+    if (!store.customOps[k]) return false;
+    delete store.customOps[k]; delete store.OPS[k]; delete store.def[k];
+    store.saveCustomOps();
+    return true;
+  };
+  store.loadCustomOps();
 
   // lectures
   function lec(n, o) { o.n = n; o.rec = { teacher: null, student: null, ignore: false }; store.lectures.push(o); return o; }
@@ -510,8 +549,9 @@
     var up = p.gw === 'Deema' ? A.deema : A.payzah;
     p.gw = p.gw || 'Payzah'; p.method = p.method || 'KNET'; p.date = TODAY;
     p.status = 'Paid';
-    var creditAcct = p.extra ? A.rev : A.stud;
-    p.eCollect = store.post({ type: 'link', ref: p.id, label: 'Payment link ' + p.id }, p.date, 'Link ' + p.id + ' paid (' + p.gw + ')' + (p.extra ? ' — extra time' : ''), [{ acct: up, dr: p.amount }, { acct: creditAcct, cr: p.amount }]);
+    var creditAcct = p.extra ? (store.def.extra_link[1] || A.rev) : A.stud;
+    var debitAcct = p.extra ? (store.def.extra_link[0] || A.payzah) : null;
+    p.eCollect = store.post({ type: 'link', ref: p.id, label: 'Payment link ' + p.id }, p.date, 'Link ' + p.id + ' paid (' + p.gw + ')' + (p.extra ? ' — extra time' : ''), [{ acct: (p.extra ? debitAcct : up), dr: p.amount }, { acct: creditAcct, cr: p.amount }]);
     res.entry = p.eCollect;
     // A link for extra time pays for the minutes only (manual p.206).
     if (p.extra) { res.extra = true; return res; }
@@ -622,10 +662,10 @@
       if (l.grant) res.voided = store.voidGrant(l.grant, 'Class #' + l.n + ' cancelled');
       if (choice === 'refund') {
         res.entry = store.post({ type: 'lecture', ref: l.n, label: 'Lectures #' + l.n }, TODAY, 'Class #' + l.n + ' cancelled — refund ' + money(give) + ' (' + l.student + ')' + (give < paid ? ' of ' + money(paid) : ''),
-          [{ acct: A.refrev, dr: give }, { acct: A.stud, cr: give }]);
+          [{ acct: store.def.refund_rev[0], dr: give }, { acct: store.def.refund_rev[1], cr: give }]);
       } else if (choice === 'keep') {
         res.entry = store.post({ type: 'lecture', ref: l.n, label: 'Lectures #' + l.n }, TODAY, 'Class #' + l.n + ' cancelled — money kept (' + l.student + ')',
-          [{ acct: A.stud, dr: paid }, { acct: A.rev, cr: paid }]);
+          [{ acct: store.def.cancel_kept[0], dr: paid }, { acct: store.def.cancel_kept[1], cr: paid }]);
       }
       // 'credit' writes nothing: the money stays on the student's account.
     }
@@ -689,7 +729,7 @@
     } else if (o.amount > 0) {
       var acct = o.mode === 'deema' ? A.deema : (o.mode === 'wamd' ? A.bank : (o.into === 'Bank' ? A.bank : A.cash));
       var memo = 'Class #' + n + ' extra time ' + min + ' min (' + (o.mode === 'deema' ? 'Deema ' + (o.ref || '') : o.mode === 'wamd' ? 'Wamd' + (o.ref ? ' ' + o.ref : '') : (o.into || 'Cash')) + ')';
-      res.entry = store.post({ type: 'lecture', ref: n, label: 'Lectures #' + n }, TODAY, memo, [{ acct: acct, dr: o.amount }, { acct: A.rev, cr: o.amount }]);
+      res.entry = store.post({ type: 'lecture', ref: n, label: 'Lectures #' + n }, TODAY, memo, [{ acct: store.def.extra_cash[0] || acct, dr: o.amount }, { acct: store.def.extra_cash[1] || A.rev, cr: o.amount }]);
       l.extraCharge = r3((l.extraCharge || 0) + o.amount);
       l.extraProof = o.proof || null;
     }
