@@ -11,7 +11,7 @@
   var J = window.JamAcctNew, S = J.store, U = J.util, h = U.h, money = U.money, r3 = U.r3, A = U.A;
   var BOOKS_FROM = '2026-11-01';       // the day the books start (manual p.662)
   var ledgerTab = 'journal', ledgerInner = null;   // ledgerInner: an account code being read
-  var repKind = 'pl', repPeriod = 'This month', repFrom = '2026-11-01', repTo = S.TODAY;
+  var repKind = 'Profit and loss', repPeriod = 'This month', repFrom = '2026-11-01', repTo = S.TODAY;
   var repAsOf = S.TODAY, repMonth = '2026-11', repCols = false, repAcct = 'All accounts', repPerson = '';
   var ledgerFrom = '2026-11-01', ledgerTo = S.TODAY, ledgerAcct = 'All accounts', ledgerKind = 'All kinds', ledgerAsOf = S.TODAY;
   var auditAction = 'All actions', auditAbout = 'Anything';
@@ -523,6 +523,7 @@
       el.appendChild(row);
     });
     var R = REPORTS[repKind];
+    if (!R) { repKind = 'Profit and loss'; R = REPORTS[repKind]; }
     var f = h('div', { class: 'an-filters' });
     if (R.kind === 'period') {
       f.appendChild(lab('PERIOD', sel(['This month', 'Last month', 'This year', 'Custom'], repPeriod, 'rpPeriod', function (v) { repPeriod = v; var r = periodFromPreset(v); repFrom = r[0]; repTo = r[1]; S.emit(); })));
