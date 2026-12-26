@@ -106,8 +106,8 @@
           var acctSel = h('select', { class: 'an-select', style: 'max-width:230px' });
           S.coa.forEach(function (c) { var o = h('option', { text: c.full, value: c.full }); if (c.full === x.acct) o.selected = true; acctSel.appendChild(o); });
           acctSel.addEventListener('change', function () { x.acct = acctSel.value; S.saveDefExtras(); });
-          var typeSel = h('select', { class: 'an-select', style: 'max-width:110px' });
-          [['pct', '% of the entry'], ['fixed', 'Fixed KWD']].forEach(function (t) { var o = h('option', { text: t[1], value: t[0] }); if ((x.type || 'pct') === t[0]) o.selected = true; typeSel.appendChild(o); });
+          var typeSel = h('select', { class: 'an-select', style: 'max-width:130px' });
+          [['pct', '% of entry'], ['fixed', 'Fixed KWD']].forEach(function (t) { var o = h('option', { text: t[1], value: t[0] }); if ((x.type || 'pct') === t[0]) o.selected = true; typeSel.appendChild(o); });
           typeSel.addEventListener('change', function () { x.type = typeSel.value; S.saveDefExtras(); });
           var valI = h('input', { class: 'an-input', type: 'number', step: '0.001', min: '0', value: x.value != null ? x.value : '', style: 'max-width:90px' });
           valI.addEventListener('input', function () { x.value = parseFloat(valI.value); S.saveDefExtras(); });
