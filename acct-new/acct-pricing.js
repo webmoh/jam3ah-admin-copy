@@ -88,7 +88,7 @@
         var tr = h('tr', { 'data-teacher': t.id }, [
           h('td', {}, [h('strong', { text: t.name })]),
           h('td', { text: modeLabel(t) }),
-          h('td', { class: 'an-num', text: rateText(t) }),
+          h('td', { class: 'an-num', style: 'white-space:normal;max-width:360px', text: rateText(t) }),
           h('td', { class: 'an-num', text: t.cut ? 'Yes — org takes 10%' : 'No' }),
           h('td', { class: 'an-num', text: t.since || '—' })
         ]);
