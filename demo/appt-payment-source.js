@@ -282,7 +282,8 @@
  function ready() {
  return state.students.length > 0 && state.students.every(function (s) {
  if (!s.kind) return false;
- if (MANUAL.indexOf(s.kind) > -1) return s.kind !== 'deema' || !!s.ref;
+ if (s.kind === 'deema' || s.kind === 'wamd') return !!s.ref;
+ if (MANUAL.indexOf(s.kind) > -1) return true;
  return !!s.bundle;
  });
  }
@@ -291,8 +292,14 @@
  var msg = host.querySelector('#jmPsMsg');
  if (!msg) return;
  if (!state.students.length) { msg.className = 'jm-ps-msg bad'; msg.textContent = 'Pick the student first.'; return; }
- var missing = state.students.filter(function (s) { return !s.kind || (!(MANUAL.indexOf(s.kind) > -1) && !s.bundle) || (s.kind === 'deema' && !s.ref); }).map(function (s) { return s.name; });
- if (missing.length) { msg.className = 'jm-ps-msg bad'; msg.textContent = 'Pick how ' + missing.join(' and ') + ' pays.'; return; }
+ var noSrc = [], noRef = [];
+ state.students.forEach(function (s) {
+ if (!s.kind || (MANUAL.indexOf(s.kind) === -1 && !s.bundle)) { noSrc.push(s.name); return; }
+ if (s.kind === 'deema' && !s.ref) noRef.push(s.name + ' needs the Deema order number');
+ if (s.kind === 'wamd' && !s.ref) noRef.push(s.name + ' needs the Wamd reference');
+ });
+ if (noSrc.length) { msg.className = 'jm-ps-msg bad'; msg.textContent = 'Pick how ' + noSrc.join(' and ') + ' pays.'; return; }
+ if (noRef.length) { msg.className = 'jm-ps-msg bad'; msg.textContent = noRef.join(', ') + '.'; return; }
  msg.className = 'jm-ps-msg ok';
  msg.textContent = 'Every student has a way to pay.';
  }
