@@ -295,12 +295,11 @@
   store.OPS.cancel_kept = { label: 'Class cancelled — money kept', sides: ['Dr', 'Cr'], names: ['Student credit', 'Revenue'] };
   store.OPS.extra_cash = { label: 'Extra time paid (cash / Deema / Wamd)', sides: ['Dr', 'Cr'], names: ['Received into', 'Revenue'] };
   store.OPS.extra_link = { label: 'Extra time paid by link', sides: ['Dr', 'Cr'], names: ['Gateway (uncleared)', 'Revenue'] };
-  store.OPS.noshow = { label: 'No-show charged', sides: ['Dr', 'Cr'], names: ['Student credit', 'Revenue'] };
   store.OPS.free_grant = { label: 'Free grant — no entry', sides: [], names: [], noEntry: true };
   store.def = {
     link_Payzah: [A.payzah, A.stud], link_Deema: [A.deema, A.stud], payout_Payzah: [A.bank, A.fee, A.payzah], payout_Deema: [A.bank, A.fee, A.deema],
     wamd: [A.bank, A.fee, A.stud], student: [A.stud, A.disc, A.rev], teacher: [A.tcost, A.tpay], transfer: [A.tpay, A.bank], refund: [A.stud, A.bank], refund_rev: [A.refrev, A.stud], bill_cancel: [A.tpay, A.tcost],
-    topup: [A.cash, A.stud], cancel_kept: [A.stud, A.rev], extra_cash: [A.cash, A.rev], extra_link: [A.payzah, A.rev], noshow: [A.stud, A.rev], free_grant: []
+    topup: [A.cash, A.stud], cancel_kept: [A.stud, A.rev], extra_cash: [A.cash, A.rev], extra_link: [A.payzah, A.rev], free_grant: []
   };
   store.CATS.forEach(function (c) { store.OPS['expense_' + c] = { label: 'Expense: ' + c, sides: ['Dr', 'Cr'], names: ['Expense', 'Paid from'] }; store.def['expense_' + c] = [A.exp, A.bank]; });
   // Every operation above happens by itself, so every one of them is locked in the
