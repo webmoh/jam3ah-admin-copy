@@ -237,6 +237,21 @@
         paintRows();
     }
 
+    // The shell prints one page header for every section (title, "+ Add refund",
+    // Export). The panel carries its own, so the vendor's is hidden while the
+    // Refunds tab is open and put back the moment another section opens.
+    function syncHeader() {
+        var v = document.getElementById('view-refunds');
+        var hd = document.querySelector('.admin-header');
+        if (!v || !hd) return;
+        if (v.classList.contains('active')) {
+            if (hd.style.display !== 'none') { hd.style.display = 'none'; hd.setAttribute('data-rf-hidden', '1'); }
+        } else if (hd.getAttribute('data-rf-hidden') === '1') {
+            hd.style.display = '';
+            hd.removeAttribute('data-rf-hidden');
+        }
+    }
+
     // ── mounting ──────────────────────────────────────────────────────────────
     function mount() {
         var v = document.getElementById('view-refunds');
@@ -257,6 +272,7 @@
         var st = S();
         if (st && st.on) st.on(function () { if (document.getElementById('acctRefundsRoot')) render(); });
         mount();
+        syncHeader();
         // the shell paints its views late; keep the panel on top of whatever it draws
         new MutationObserver(function () {
             var v = document.getElementById('view-refunds');
@@ -264,6 +280,7 @@
             var host = document.getElementById('acctRefundsRoot');
             if (!host) { mount(); return; }
             [].forEach.call(v.children, function (c) { if (c !== host && c.style.display !== 'none') c.style.display = 'none'; });
+            syncHeader();
             if (v.classList.contains('active') && !host._painted) { host._painted = true; render(); }
         }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
         document.addEventListener('click', function (ev) {
