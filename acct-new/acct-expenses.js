@@ -11,7 +11,7 @@
   function sel(opts, v) { return h('select', { class: 'an-select' }, opts.map(function (o) { var e = h('option', { text: o }); if (o === v) e.selected = true; return e; })); }
 
   function book(o, close) {
-    var id = S.post({ type: 'expense', ref: o.rid || '', label: 'Expense' }, o.date, 'Expense: ' + o.desc, o.lines);
+    var id = S.postOp('expense_' + (o.cat || 'Other'), { type: 'expense', ref: o.rid || '', label: 'Expense' }, o.date, 'Expense: ' + o.desc, o.lines);
     var x = { id: 'X-' + (S._ex++), date: o.date, cat: o.cat, desc: o.desc, amount: o.amount, from: o.from, fromRecurring: o.rid || null, invoice: !!o.invoice, entry: id };
     S.entries[S.entries.length - 1].src.label = 'Expense ' + x.id; S.entries[S.entries.length - 1].src.ref = x.id;
     S.expenses.unshift(x); return x;
