@@ -262,12 +262,19 @@
     function row(label, value) {
       return h('div', { class: 'an-field' }, [h('label', { text: label }), h('div', { text: value })]);
     }
+    function d3(s) {
+      if (!s) return '';
+      var m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      var d = new Date(String(s).slice(0, 10) + 'T12:00:00');
+      if (isNaN(d.getTime())) return String(s);
+      return d.getDate() + ' ' + m[d.getMonth()] + ' ' + d.getFullYear();
+    }
     function expiresOf() {
       if (p.expires) return p.expires;
       if (p.expiryNever) return 'Never';
       var d = new Date((p.date || S.TODAY) + 'T12:00:00');
       d.setDate(d.getDate() + 30);
-      return d.toISOString().slice(0, 10);
+      return d3(d.toISOString().slice(0, 10));
     }
     var linkUrl = 'https://my.jam3ah.net/pay/' + (p.id || '').replace(/[^A-Za-z0-9]/g, '');
     var attempts = p.attempts || 0;
@@ -293,7 +300,7 @@
       h('div', { class: 'an-field' }, [h('label', { text: 'LINK' }), h('div', { class: 'an-btnrow', style: 'align-items:center' }, [h('span', { class: 'an-mono', text: linkUrl }), copyBtn])]),
       row('EXPIRES', expiresOf()),
       row('ATTEMPTS', String(attempts)),
-      row('CREATED', (p.by || 'Staff A') + ' · ' + p.date),
+      row('CREATED', (p.by || 'Staff A') + ' · ' + d3(p.date)),
       h('p', { class: 'an-note', text: 'The title and amount can’t be changed — re-issue the link (or cancel it and create a new one) instead.' }),
       h('div', { class: 'an-field' }, [h('label', { text: 'SEND IT TO THE CUSTOMER' }), h('div', { class: 'an-btnrow' }, [
         h('button', { class: 'an-btn small', text: '💬 English', onclick: function () { J.toast('Opens WhatsApp with the English message'); } }),
@@ -306,7 +313,7 @@
       h('div', { class: 'an-field' }, [h('label', { text: 'PAYMENT ATTEMPTS' }),
         attempts ? h('div', { text: attempts + ' attempt(s)' }) : h('p', { class: 'an-hint', text: 'No payment attempts yet — nobody has pressed “Pay now” on the link.' })]),
       h('div', { class: 'an-field' }, [h('label', { text: 'ACTIVITY' }),
-        h('div', {}, [h('div', { class: 'an-hint', text: '💳 ' + (p.by || 'Staff A') + ' · ' + p.date }),
+        h('div', {}, [h('div', { class: 'an-hint', text: '💳 ' + (p.by || 'Staff A') + ' · ' + d3(p.date) }),
           h('div', { text: 'Payment link created — ' + p.title + ', ' + money(p.amount) + ' KWD' })].concat((p.refunds || []).map(function (r) {
             return h('div', { text: '↩ Refund ' + money(r.a) + ' KWD' });
           })).concat(p.payout ? [h('div', { text: '🏦 Payout received — in the bank' })] : []))])
