@@ -48,28 +48,46 @@
         return;
       }
       var cell = h('div', {});
+      function keep() {
+        if (!S.customOps[k]) return;
+        S.customOps[k].sides = op.sides.slice();
+        S.customOps[k].names = op.names.slice();
+        S.customOps[k].accts = draft[k].slice();
+        S.saveCustomOps();
+      }
       op.sides.forEach(function (side, i) {
         var sel = h('select', { class: 'an-select', 'data-op': k, 'data-line': i, style: 'max-width:260px' });
         S.coa.forEach(function (c) { var o = h('option', { text: c.full, value: c.full }); if (c.full === draft[k][i]) o.selected = true; sel.appendChild(o); });
-        sel.addEventListener('change', function () { draft[k][i] = sel.value; });
-        var row = h('div', { class: 'an-btnrow', style: 'margin:3px 0;align-items:center' }, [
-          h('span', { class: 'an-badge ' + (side === 'Dr' ? 'info' : ''), text: side }),
-          h('span', { style: 'min-width:150px', text: op.names[i] }),
-          sel]);
+        sel.addEventListener('change', function () { draft[k][i] = sel.value; keep(); });
+        var row = h('div', { class: 'an-btnrow', style: 'margin:3px 0;align-items:center' });
+        if (op.auto) {
+          row.appendChild(h('span', { class: 'an-badge ' + (side === 'Dr' ? 'info' : ''), text: side }));
+          row.appendChild(h('span', { style: 'min-width:150px', text: op.names[i] }));
+        } else {
+          var sideSel = h('select', { class: 'an-select', style: 'max-width:74px' });
+          ['Dr', 'Cr'].forEach(function (s) { var o = h('option', { text: s, value: s }); if (s === side) o.selected = true; sideSel.appendChild(o); });
+          sideSel.addEventListener('change', function () { op.sides[i] = sideSel.value; keep(); });
+          var nameI = h('input', { class: 'an-input', value: op.names[i] || '', placeholder: 'What the line is', style: 'max-width:160px' });
+          nameI.addEventListener('input', function () { op.names[i] = nameI.value; });
+          nameI.addEventListener('blur', function () { keep(); });
+          row.appendChild(sideSel);
+          row.appendChild(nameI);
+        }
+        row.appendChild(sel);
         if (!op.auto) row.appendChild(h('button', { class: 'an-btn small', text: '\u00d7', title: 'Remove this line', onclick: function () {
-          if (op.sides.length <= 2) { J.toast('An entry needs at least a Dr line and a Cr line'); return; }
+          if (op.sides.length <= 2) { J.toast('An entry needs at least one Debit line and one Credit line'); return; }
           op.sides.splice(i, 1); op.names.splice(i, 1); draft[k].splice(i, 1);
-          S.customOps[k].sides = op.sides.slice(); S.customOps[k].names = op.names.slice(); S.customOps[k].accts = draft[k].slice(); S.saveCustomOps();
+          keep();
           J.toast('Line removed'); S.emit();
         } }));
         cell.appendChild(row);
       });
       if (!op.auto) cell.appendChild(h('button', { class: 'an-btn small', text: '+ Add a line', style: 'margin-top:4px', onclick: function () {
-        var nextSide = op.sides[op.sides.length - 1] === 'Dr' ? 'Cr' : 'Dr';
+        var nextSide = op.sides.filter(function (s) { return s === 'Dr'; }).length > op.sides.filter(function (s) { return s === 'Cr'; }).length ? 'Cr' : 'Dr';
         op.sides.push(nextSide);
-        op.names.push('New line');
+        op.names.push(nextSide === 'Cr' ? 'Credit line' : 'Debit line');
         draft[k].push(nextSide === 'Cr' ? '1020 Bank' : '1010 Cash');
-        S.customOps[k].sides = op.sides.slice(); S.customOps[k].names = op.names.slice(); S.customOps[k].accts = draft[k].slice(); S.saveCustomOps();
+        keep();
         S.emit();
       } }));
       var nameCell = h('td', { class: 'an-nowrap' }, [
@@ -82,10 +100,33 @@
       tb.appendChild(h('tr', { 'data-op': k }, [nameCell, h('td', {}, [cell])]));
     });
     el.appendChild(h('div', { class: 'an-tablewrap' }, [h('table', { class: 'an-table', id: 'anDefaults' }, [h('thead', {}, [h('tr', {}, [h('th', { text: 'Operation' }), h('th', { text: 'Default accounts' })])]), tb])]));
+    var errBox = h('div', { class: 'an-err', id: 'defErr', style: 'display:none;margin:8px 0' });
+    el.appendChild(errBox);
+    function showErr(msgs) {
+      errBox.innerHTML = '';
+      msgs.forEach(function (m) { errBox.appendChild(h('div', { text: m })); });
+      errBox.style.display = msgs.length ? '' : 'none';
+    }
+    // An entry with one side is not an entry: every operation needs at least one
+    // Debit line and one Credit line (owner 2026-12-26). Nothing is saved until it has.
+    function lineProblems() {
+      var out = [];
+      Object.keys(S.OPS).forEach(function (k) {
+        var op = S.OPS[k];
+        if (op.noEntry) return;
+        var dr = op.sides.filter(function (s) { return s === 'Dr'; }).length;
+        var cr = op.sides.filter(function (s) { return s === 'Cr'; }).length;
+        if (!dr) out.push('"' + op.label + '" has no Debit line \u2014 add one.');
+        if (!cr) out.push('"' + op.label + '" has no Credit line \u2014 add one.');
+      });
+      return out;
+    }
     el.appendChild(h('div', { class: 'an-btnrow' }, [
       h('button', { class: 'an-btn primary', id: 'btnSaveDefaults', text: 'Save default accounts', onclick: function () {
+        var problems = lineProblems();
+        if (problems.length) { showErr(problems); J.toast('Not saved: ' + problems[0]); return; }
         Object.keys(draft).forEach(function (k) { S.def[k] = draft[k].slice(); if (S.customOps[k]) S.customOps[k].accts = draft[k].slice(); });
-        S.saveCustomOps(); draft = null; S.log('Default accounts changed', 'Applies to new entries only', 'Entries'); J.toast('Saved. New entries use these accounts.'); S.emit();
+        showErr([]); S.saveCustomOps(); draft = null; S.log('Default accounts changed', 'Applies to new entries only', 'Entries'); J.toast('Saved. New entries use these accounts.'); S.emit();
       } }),
       h('button', { class: 'an-btn', text: 'Discard changes', onclick: function () { draft = null; S.emit(); } }),
       h('button', { class: 'an-btn', id: 'btnAddOp', text: '+ Add an operation', onclick: function () { addOpModal(); } })]));
@@ -118,7 +159,8 @@
       if (!label.value.trim()) { J.toast('Give the operation a name'); return false; }
       var sides = [], names = [], accts = [];
       rows.forEach(function (r) { sides.push(r.sideS.value); names.push(r.nameI.value.trim() || 'Line'); accts.push(r.acctS.value); });
-      if (sides.indexOf('Dr') < 0 || sides.indexOf('Cr') < 0) { J.toast('An entry needs at least one Dr and one Cr'); return false; }
+      if (sides.indexOf('Dr') < 0) { J.toast('Add a Debit line before saving'); return false; }
+      if (sides.indexOf('Cr') < 0) { J.toast('Add a Credit line before saving'); return false; }
       S.addCustomOp(label.value.trim(), sides, names, accts);
       draft = null; J.toast('Operation added'); S.emit();
     } }]);
@@ -134,25 +176,55 @@
 
   function bookCustom(k) {
     var op = S.OPS[k];
-    var amt = h('input', { class: 'an-input', type: 'number', step: '0.001', min: '0' });
     var date = h('input', { class: 'an-input', type: 'date', value: S.TODAY });
     var memo = h('input', { class: 'an-input wide', value: op.label });
+    var err = h('div', { class: 'an-err', style: 'display:none' });
+    var sumDr = h('strong', { text: '0.000' });
+    var sumCr = h('strong', { text: '0.000' });
+    var rows = [];
+    var linesBox = h('div', {});
+    op.sides.forEach(function (side, i) {
+      var amt = h('input', { class: 'an-input', type: 'number', step: '0.001', min: '0', style: 'max-width:120px', placeholder: '0.000' });
+      amt.addEventListener('input', paint);
+      rows.push({ side: side, amt: amt });
+      linesBox.appendChild(h('div', { class: 'an-btnrow', style: 'margin:4px 0;align-items:center' }, [
+        h('span', { class: 'an-badge ' + (side === 'Dr' ? 'info' : ''), text: side }),
+        h('span', { style: 'min-width:130px', text: op.names[i] }),
+        h('span', { class: 'an-note', style: 'margin:0;min-width:180px', text: S.def[k][i] || '' }),
+        amt]));
+    });
+    function totals() {
+      var d = 0, c = 0;
+      rows.forEach(function (r) { var v = r3(parseFloat(r.amt.value)); if (r.side === 'Dr') d += v; else c += v; });
+      return { d: r3(d), c: r3(c) };
+    }
+    function paint() {
+      var t = totals();
+      sumDr.textContent = money(t.d);
+      sumCr.textContent = money(t.c);
+      if (Math.abs(t.d - t.c) <= 0.0005 && t.d > 0) { err.style.display = 'none'; }
+      else if (t.d > 0 || t.c > 0) {
+        err.style.display = '';
+        err.textContent = Math.abs(t.d - t.c) <= 0.0005 ? '' : 'Debit ' + money(t.d) + ' does not equal Credit ' + money(t.c) + ' \u2014 the entry must balance.';
+      }
+    }
     var body = h('div', {}, [
-      h('p', { class: 'an-note', text: op.sides.map(function (s, i) { return s + ' ' + op.names[i] + ' \u2014 ' + (S.def[k][i] || ''); }).join('  \u00b7  ') }),
-      h('div', { class: 'an-field' }, [h('label', { text: 'Amount (KWD)' }), amt]),
+      h('p', { class: 'an-note', text: 'Type the amount on each line. The two sides must add up to the same figure.' }),
+      linesBox,
+      h('div', { class: 'an-btnrow', style: 'margin:6px 0' }, [h('span', { text: 'Debit ' }), sumDr, h('span', { text: '   \u00b7   Credit ' }), sumCr]),
+      err,
       h('div', { class: 'an-field' }, [h('label', { text: 'Date' }), date]),
       h('div', { class: 'an-field' }, [h('label', { text: 'Memo' }), memo])]);
     J.modal('Book ' + op.label, body, [{ label: 'Cancel' }, { label: 'Book entry', cls: 'primary', fn: function () {
-      var a = r3(parseFloat(amt.value));
-      if (!(a > 0)) { J.toast('Type an amount'); return false; }
-      var drs = op.sides.filter(function (s) { return s === 'Dr'; }).length;
-      var crs = op.sides.filter(function (s) { return s === 'Cr'; }).length;
-      var lines = [];
-      op.sides.forEach(function (s, i) {
-        var v = r3(a / (s === 'Dr' ? drs : crs));
-        var l = { acct: S.def[k][i] }; l[s === 'Dr' ? 'dr' : 'cr'] = v; lines.push(l);
+      var t = totals();
+      if (t.d <= 0 && t.c <= 0) { err.style.display = ''; err.textContent = 'Type the amounts first.'; return false; }
+      if (Math.abs(t.d - t.c) > 0.0005) { err.style.display = ''; err.textContent = 'Debit ' + money(t.d) + ' does not equal Credit ' + money(t.c) + ' \u2014 the entry must balance.'; return false; }
+      var fixed = [];
+      op.sides.forEach(function (side, i) {
+        var v = r3(parseFloat(rows[i].amt.value));
+        if (v > 0) { var l = { acct: S.def[k][i] }; l[side === 'Dr' ? 'dr' : 'cr'] = v; fixed.push(l); }
       });
-      S.post({ type: 'manual', ref: '', label: op.label }, date.value || S.TODAY, memo.value || op.label, lines);
+      S.post({ type: 'manual', ref: '', label: op.label }, date.value || S.TODAY, memo.value || op.label, fixed);
       J.toast('Entry booked'); S.emit();
     } }]);
   }
