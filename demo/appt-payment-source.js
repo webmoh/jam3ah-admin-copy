@@ -475,7 +475,7 @@
  rec: { teacher: null, student: null, ignore: false } };
  lec.price = S2.priceFor(lec);
  var tb2 = S2.teacherBasis(lec.tid, lec.hours, lec.bundle);
- lec.tamt = tb2.rate == null ? null : S2.r3(tb2.rate * lec.hours);
+ lec.tamt = tb2.rate == null ? null : r3(tb2.rate * lec.hours);
  lec.basis = tb2.text;
  S2.lectures.push(lec);
  st.forEach(function (s) {
@@ -487,7 +487,7 @@
  var lines = [{ acct: where, dr: amt }, { acct: '2100 Student credit balances', cr: amt }];
  if (kind === 'wamd') {
  var f = S2.fee('Wamd', 'Every payment', amt);
- if (f > 0) lines = [{ acct: '1020 Bank', dr: S2.r3(amt - f) }, { acct: '5200 Payment gateway fees', dr: f }, { acct: '2100 Student credit balances', cr: amt }];
+ if (f > 0) lines = [{ acct: '1020 Bank', dr: r3(amt - f) }, { acct: '5200 Payment gateway fees', dr: f }, { acct: '2100 Student credit balances', cr: amt }];
  }
  S2.postOp('topup', { type: 'lecture', ref: n, label: 'Appointment #' + n }, S2.TODAY,
  'Collected at booking — ' + s.name + ' — class #' + n + ' (' + kind + ')', lines);
