@@ -566,7 +566,7 @@
       if (l.grant) res.voided = store.voidGrant(l.grant, 'Class #' + l.n + ' cancelled');
       if (choice === 'refund') {
         res.entry = store.post({ type: 'lecture', ref: l.n, label: 'Lectures #' + l.n }, TODAY, 'Class #' + l.n + ' cancelled — refund ' + money(give) + ' (' + l.student + ')' + (give < paid ? ' of ' + money(paid) : ''),
-          [{ acct: A.stud, dr: give }, { acct: A.refrev, cr: give }]);
+          [{ acct: A.refrev, dr: give }, { acct: A.stud, cr: give }]);
       } else if (choice === 'keep') {
         res.entry = store.post({ type: 'lecture', ref: l.n, label: 'Lectures #' + l.n }, TODAY, 'Class #' + l.n + ' cancelled — money kept (' + l.student + ')',
           [{ acct: A.stud, dr: paid }, { acct: A.rev, cr: paid }]);
@@ -675,7 +675,7 @@
       op.sides.forEach(function (side, i) {
         var want = overrides && overrides[i] ? overrides[i] : accts[i];
         var sel = h('select', { class: 'an-select', 'data-line': i, style: 'max-width:230px;font-size:.75rem' });
-        store.coa.forEach(function (c) { var o = h('option', { text: c.full, value: c.full }); if (c.full === want) o.selected = true; sel.appendChild(o); });
+        store.coa.filter(function (c) { return !c.inactive; }).forEach(function (c) { var o = h('option', { text: c.full, value: c.full }); if (c.full === want) o.selected = true; sel.appendChild(o); });
         var amt = h('span', { class: 'an-mono' });
         var row = h('div', { class: side === 'Cr' ? 'cr' : '' }, [h('span', { text: side + '  ' + op.names[i] }), sel, amt]);
         sels.push(sel); rows.push(row); amtEls.push(amt); box.appendChild(row);
@@ -710,7 +710,16 @@
       bar.appendChild(h('button', { class: 'an-subtab' + (k === current ? ' active' : ''), 'data-tab': k, onclick: function () { api.go(k); } },
         [t.def.label].concat(t.def.tag ? [h('span', { class: 'an-tag', text: t.def.tag })] : [])));
     });
-    root.insertBefore(h('div', { class: 'an-head' }, [h('h2', { text: 'Accounting' }), h('div', { class: 'an-actions' }, ['+ Payment link', '+ Add entry', '+ Add expense', '+ Add employee'].map(function (t) { return h('button', { class: 'an-btn primary', text: t, onclick: function () { api.toast('As today: opens the existing form'); } }); }).concat([h('button', { class: 'an-btn', text: '⬇ Export ▾', onclick: function () { api.toast('As today'); } })]))]), null);
+    // Owner (2026-12-26): each screen shows only its own action at the top.
+    var HEAD = { paylinks: ['+ Payment link', ''], entries: ['+ Add entry', '#btnAddEntry'], expenses: ['+ Add expense', '#btnAddExp'], employees: ['+ Add employee', ''] };
+    var headActs = [];
+    if (HEAD[current]) headActs.push(h('button', { class: 'an-btn primary', 'data-top': HEAD[current][0], text: HEAD[current][0], onclick: function () {
+      var target = HEAD[current][1];
+      if (target) { var b = document.querySelector(target); if (b) { b.click(); return; } }
+      api.toast('As today: opens the existing form');
+    } }));
+    headActs.push(h('button', { class: 'an-btn', text: '⬇ Export ▾', onclick: function () { api.toast('As today'); } }));
+    root.insertBefore(h('div', { class: 'an-head' }, [h('h2', { text: 'Accounting' }), h('div', { class: 'an-actions' }, headActs)]), null);
     root.appendChild(bar);
     var cur = tabs.filter(function (x) { return x.key === current; })[0];
     body = h('div', { id: 'anBody' }); root.appendChild(body);
