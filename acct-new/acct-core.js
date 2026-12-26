@@ -914,9 +914,16 @@
       l.extraLink = p.id;
       l.extraCharge = r3((l.extraCharge || 0) + amt);
     } else if (o.amount > 0) {
-      var acct = o.mode === 'deema' ? A.deema : (o.mode === 'wamd' ? A.bank : (o.into === 'Bank' ? A.bank : A.cash));
+      // Owner (2026-12-26): the money is booked where it actually went — cash, bank,
+      // Deema or Wamd — not always to cash, and Wamd keeps its fee out of what it sends.
+      var where = o.mode === 'deema' ? A.deema : (o.mode === 'wamd' ? A.bank : (o.into === 'Bank' ? A.bank : A.cash));
       var memo = 'Class #' + n + ' extra time ' + min + ' min (' + (o.mode === 'deema' ? 'Deema ' + (o.ref || '') : o.mode === 'wamd' ? 'Wamd' + (o.ref ? ' ' + o.ref : '') : (o.into || 'Cash')) + ')';
-      res.entry = store.postOp('extra_cash', { type: 'lecture', ref: n, label: 'Lectures #' + n }, TODAY, memo, [{ acct: store.def.extra_cash[0] || acct, dr: o.amount }, { acct: store.def.extra_cash[1] || A.rev, cr: o.amount }]);
+      var lines = [{ acct: where, dr: o.amount }, { acct: A.rev, cr: o.amount }];
+      if (o.mode === 'wamd') {
+        var wfee = store.fee('Wamd', 'Every payment', o.amount);
+        if (wfee > 0) lines = [{ acct: A.bank, dr: r3(o.amount - wfee) }, { acct: A.fee, dr: wfee }, { acct: A.rev, cr: o.amount }];
+      }
+      res.entry = store.postOp('extra_cash', { type: 'lecture', ref: n, label: 'Lectures #' + n }, TODAY, memo, lines);
       l.extraCharge = r3((l.extraCharge || 0) + o.amount);
       l.extraProof = o.proof || null;
     }
