@@ -757,3 +757,13 @@
     t.src = '/demo/appt-payment-source.js';
     document.head.appendChild(t);
 })();
+
+/* Cancel, no-show and extra time belong on the appointment itself (owner decision
+   2026-12-26); Lectures only reads the result. Loaded from here so index.html
+   needs no new tag. */
+(function () {
+    if (document.querySelector('script[src^="/demo/appt-class-actions.js"]')) return;
+    var t = document.createElement('script');
+    t.src = '/demo/appt-class-actions.js?v=1';
+    document.head.appendChild(t);
+})();
