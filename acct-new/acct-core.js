@@ -112,30 +112,23 @@
   // from: his own rate — the single hourly rate, or the bundle's rate when the class
   // is on a bundle and he is paid by bundle. The teacher's bill in Lectures and his
   // dues in Payable are computed from exactly this.
+  // Owner (2026-12-26, second decision): what a teacher is paid is the rate on HIS
+  // profile — the bundle's rate when the class is on a bundle, his own hourly rate
+  // otherwise. It is never the student's class price.
   store.teacherBasis = function (tid, hours, bundleName) {
     var t = store.teachers.filter(function (x) { return x.id === tid; })[0];
     if (!t) return { rate: null, text: 'no teacher' };
-    var rate = t.hourly, text;
-    if (t.mode === 'bundle' && bundleName && t.bundle && t.bundle[bundleName] != null) {
+    var hh = Math.max(1, Number(hours) || 1);
+    var rate = null, text = '';
+    if (bundleName && t.bundle && t.bundle[bundleName] != null) {
       rate = t.bundle[bundleName];
-      text = String(bundleName).replace('Package ', '') + ' ' + Number(rate).toFixed(3) + ' × ' + hours + ' h';
-    } else if (t.first != null || t.extra != null) {
-      // Not on a bundle: first hour at the first-hour rate, each hour after it at
-      // the extra-hour rate (owner decision 2026-12-26).
-      var firstR = t.first != null ? Number(t.first) : 0;
-      var extraR = t.extra != null ? Number(t.extra) : firstR;
-      var hh = Math.max(1, Number(hours) || 1);
-      var amt = r3(firstR + (hh - 1) * extraR);
-      text = Number(firstR).toFixed(3) + ' first hour'
-        + (hh > 1 ? ' + ' + (hh - 1) + ' × ' + Number(extraR).toFixed(3) : '')
-        + ' = ' + amt.toFixed(3);
-      return { rate: r3(amt / hh), amount: amt, text: text };
-    } else if (rate == null) {
-      text = 'no rate set';
-    } else {
-      text = Number(rate).toFixed(3) + '/h × ' + hours + ' h';
+      text = String(bundleName).replace('Package ', '') + ' ' + Number(rate).toFixed(3) + ' × ' + hh + ' h';
+    } else if (t.hourly != null) {
+      rate = t.hourly;
+      text = 'his rate ' + Number(rate).toFixed(3) + ' × ' + hh + ' h';
     }
-    return { rate: rate, text: text };
+    if (rate == null) return { rate: null, text: 'no rate on his profile' };
+    return { rate: r3(rate), amount: r3(rate * hh), text: text };
   };
   store.teacherRate = function (tid) { return store.teacherBasis(tid, 1).rate; };
   store.teacherAmount = function (tid, g, hours, bundleName) {
@@ -592,6 +585,37 @@
     return { gross: p, off: r3(off), net: r3(p - off) };
   };
 
+  // One path books a class's revenue: an entry per student, each in his own name,
+  // each remembered on that student so Undo can take them all back.
+  store.bookStudents = function (l) {
+    var posted = [];
+    if (!l || l.imported || (l.rec && l.rec.ignore)) return posted;
+    var rows = store.studentsOf(l);
+    rows.forEach(function (s) {
+      if (s.entry) return;
+      var c2 = store.chargeFor(s);
+      if (c2.gross <= 0) return;
+      s.entry = store.postOp('student', { type: 'lecture', ref: l.n, label: 'Lectures #' + l.n }, l.date,
+        'Class #' + l.n + ' revenue — ' + s.name,
+        [{ acct: A.stud, dr: c2.net }, { acct: A.disc, dr: c2.off }, { acct: A.rev, cr: c2.gross }]);
+      posted.push(s.entry);
+    });
+    l.rec.students = rows.map(function (s) { return s.entry; });
+    l.rec.student = rows.length ? rows[0].entry : null;
+    if (posted.length) l.rec.autoStudent = true;
+    return posted;
+  };
+  store.unbookStudents = function (l, why) {
+    var gone = [];
+    store.studentsOf(l).forEach(function (s) {
+      if (!s.entry) return;
+      store.remove(s.entry, why || ('Undo revenue on class #' + l.n));
+      gone.push(s.entry);
+      s.entry = null;
+    });
+    if (l.rec) { l.rec.student = null; l.rec.students = []; l.rec.autoStudent = false; }
+    return gone;
+  };
   store.settleCompleted = function (l) {
     if (!l || l.status !== 'Completed' || l.imported) return [];
     var did = [];
@@ -602,18 +626,8 @@
       did.push('hours');
     }
     if (!l.rec.ignore) {
-      var rows = store.studentsOf(l), posted = 0;
-      rows.forEach(function (s, i) {
-        if (s.entry) return;
-        var c = store.chargeFor(s);
-        if (c.gross <= 0) return;
-        s.entry = store.postOp('student', { type: 'lecture', ref: l.n, label: 'Lectures #' + l.n }, l.date, 'Class #' + l.n + ' revenue — ' + s.name,
-          [{ acct: A.stud, dr: c.net }, { acct: A.disc, dr: c.off }, { acct: A.rev, cr: c.gross }]);
-        if (i === 0) l.rec.student = s.entry;
-        posted++;
-      });
-      l.rec.students = rows.map(function (s) { return s.entry; });
-      if (posted) { l.rec.autoStudent = true; did.push('student'); }
+      var posted = store.bookStudents(l);
+      if (posted.length) did.push('student');
     }
     // The owner's rule (2026-12-26): the teacher's due is calculated from the
     // completed classes at his rate, so the Teacher button is pressed at the same
@@ -698,14 +712,10 @@
     }
     res.granted = store.grantBundle(l.student, l.bundle, p.id, p.date);
     l.grant = res.granted ? res.granted.id : null;
-    if (!l.rec.student && !l.imported && l.price > 0) {
-      var n = r3(l.price * (1 - (l.disc || 0) / 100)), d = r3(l.price - n);
-      l.rec.student = store.postOp('student', { type: 'lecture', ref: l.n, label: 'Lectures #' + l.n }, l.date, 'Class #' + l.n + ' revenue (' + l.student + ')',
-        [{ acct: A.stud, dr: n }, { acct: A.disc, dr: d }, { acct: A.rev, cr: l.price }]);
-      l.rec.autoStudent = true;
-      res.student = l.rec.student;
-    }
-    if (l.status === 'Completed') { store.settleCompleted(l); res.used = !!l.hoursUsed; }
+    // Revenue is booked once, per student, when the class is done — never here as a
+    // second whole-class entry (review 2026-12-26: a two-student class was booking 68
+    // for a 34 class).
+    if (l.status === 'Completed') { store.settleCompleted(l); res.used = !!l.hoursUsed; res.student = (l.rec.students || [])[0] || null; }
     else l.hoursPending = true;
     return res;
   };
@@ -743,7 +753,7 @@
     var l = store.lectures.filter(function (x) { return x.n === n; })[0];
     if (!l || l.status === 'Cancelled' || l.imported) return null;
     // Nothing is booked on a class that did not happen.
-    if (l.rec.student) { store.remove(l.rec.student, 'Class #' + n + ' cancelled'); l.rec.student = null; l.rec.autoStudent = false; }
+    store.unbookStudents(l, 'Class #' + n + ' cancelled');
     if (l.rec.teacher) {
       var b = store.bills.filter(function (x) { return x.lec === n; })[0];
       if (b && b.paid > 0) return { blocked: 'teacher-paid' };
