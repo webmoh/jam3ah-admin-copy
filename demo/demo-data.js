@@ -767,3 +767,124 @@
     t.src = 'demo/appt-class-actions.js?v=4';
     document.head.appendChild(t);
 })();
+
+/* teacher-hour-rates.js — DEMO PRESENTATION ONLY.
+
+   Owner decision (2026-12-26): a teacher's pay for a class that is NOT on a bundle
+   is two rates, the same shape as the student's own price — the first hour at the
+   first-hour rate, and every hour after it at the extra-hour rate. The panel's
+   teacher form carries one "Hourly rate" box there, so this adds the second box,
+   keeps both in the demo store (and in localStorage, so they survive a reload),
+   and the profile row reads the pair back.
+
+   admin.js is not edited: the vendor's own "Hourly rate" input keeps the
+   first-hour rate (so the form still saves through hourly_rate_kwd), and the
+   extra-hour rate is the demo store's. Remove the <script> tag that loads this
+   file and the form is the vendor's own again. */
+(function () {
+  'use strict';
+  var DEFAULTS = { first: 17, extra: 15 };
+  function S() { return window.JamAcctNew && window.JamAcctNew.store; }
+  function tch(name) {
+    var s = S();
+    if (!s || !name) return null;
+    return (s.teachers || []).filter(function (t) { return t.name === name; })[0] || null;
+  }
+  function formName() {
+    var t = document.getElementById('teacherFormTitle');
+    if (!t) return '';
+    return (t.textContent || '').replace(/^\s*(Edit|Add|New)\s+teacher\s*/i, '').replace(/^\s*(Edit|Add|New)\s*/i, '').trim();
+  }
+  function save() {
+    try {
+      var o = {};
+      ((S() || {}).teachers || []).forEach(function (t) { o[t.name] = { first: t.first, extra: t.extra }; });
+      localStorage.setItem('jmTeacherHourRates', JSON.stringify(o));
+    } catch (e) {}
+  }
+  function num(v, d) { var n = parseFloat(v); return isFinite(n) ? n : d; }
+
+  function paint() {
+    var modal = document.getElementById('teacherFormModal');
+    var wrap = document.getElementById('teacherRateSingleWrap');
+    if (!modal || !wrap || !modal.classList.contains('active')) { window.__jmTchrOpen = ''; return; }
+    var lbl = wrap.querySelector('label[for="teacherRate"]');
+    if (lbl && lbl.textContent !== 'First hour (KWD/h)') lbl.textContent = 'First hour (KWD/h)';
+    var extra = document.getElementById('jmTchrExtra');
+    if (!extra) {
+      var el = document.createElement('label');
+      el.className = 'detail-label';
+      el.setAttribute('for', 'jmTchrExtra');
+      el.textContent = 'Extra hour (KWD/h)';
+      el.style.marginTop = '10px';
+      el.style.display = 'block';
+      extra = document.createElement('input');
+      extra.type = 'number';
+      extra.id = 'jmTchrExtra';
+      extra.className = 'filter-input no-icon';
+      extra.min = '0';
+      extra.step = '0.001';
+      extra.placeholder = 'Blank = not set';
+      var hint = document.createElement('p');
+      hint.className = 'field-hint';
+      hint.id = 'jmTchrHint';
+      hint.textContent = 'For a class that is not on a bundle: the first hour at the first-hour rate, and every hour after it at the extra-hour rate.';
+      wrap.appendChild(el);
+      wrap.appendChild(extra);
+      wrap.appendChild(hint);
+      extra.addEventListener('input', function () {
+        var t = tch(formName());
+        if (t) { t.extra = num(extra.value, t.extra); save(); }
+      });
+    }
+    var nm = formName();
+    if (window.__jmTchrOpen !== nm) {
+      window.__jmTchrOpen = nm;
+      var t = tch(nm);
+      var first = t && t.first != null ? t.first : DEFAULTS.first;
+      var ex = t && t.extra != null ? t.extra : DEFAULTS.extra;
+      var rate = document.getElementById('teacherRate');
+      if (rate) rate.value = first;
+      extra.value = ex;
+    }
+  }
+
+  function bind() {
+    var rate = document.getElementById('teacherRate');
+    if (rate && !rate.__jmTchrBound) {
+      rate.__jmTchrBound = true;
+      rate.addEventListener('input', function () {
+        var t = tch(formName());
+        if (t) { t.first = num(rate.value, t.first); save(); }
+      });
+    }
+  }
+
+  function profileRow() {
+    var title = document.getElementById('teacherDetailTitle');
+    var t = tch(title ? (title.textContent || '').trim() : '');
+    if (!t) return;
+    var rows = document.querySelectorAll('.detail-row');
+    for (var i = 0; i < rows.length; i++) {
+      var lab = rows[i].querySelector('.detail-label');
+      if (!lab || !/hourly rate/i.test(lab.textContent || '')) continue;
+      var val = rows[i].querySelector('.detail-value');
+      if (!val) continue;
+      var first = t.first != null ? t.first : DEFAULTS.first;
+      var ex = t.extra != null ? t.extra : DEFAULTS.extra;
+      var txt = Number(first).toFixed(3) + ' first hour · ' + Number(ex).toFixed(3) + ' each extra hour';
+      if (val.textContent !== txt) val.textContent = txt;
+    }
+  }
+
+  function tick() { paint(); bind(); profileRow(); }
+  function start() {
+    tick();
+    new MutationObserver(function () {
+      if (window.__jmTchrP) return;
+      window.__jmTchrP = setTimeout(function () { window.__jmTchrP = null; tick(); }, 150);
+    }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+})();
