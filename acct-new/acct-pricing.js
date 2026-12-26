@@ -3,10 +3,9 @@
       1, 2, 3, 4 and 5+ students, plus the packages. Editable, saved with Save pricing.
       5+ prices are PER STUDENT. A change affects future bookings only.
    2. Teacher rates — READ ONLY. A teacher's pay is set on his own profile
-      (Teachers → the teacher → Edit → Hourly rate): one rate, a rate per class size,
-      or a rate per bundle, with the real "org takes 10% of monthly earnings" flag and
-      a start date. This tab lists every teacher so the numbers can be read in one
-      place; it never writes. Fake numbers. */
+      (Teachers → the teacher → Edit → Hourly rate) in one of two modes: one rate for
+      any class, or a rate per bundle on top of a normal rate. This tab lists every
+      teacher so the numbers can be read in one place; it never writes. Fake numbers. */
 (function () {
   var J = window.JamAcctNew, S = J.store, U = J.util, h = U.h, r3 = U.r3, tab = 'class', draft = null;
 
@@ -17,23 +16,15 @@
   }
   function kwd(n) { return n == null ? '—' : Number(n).toFixed(3); }
   function modeLabel(t) {
-    return t.mode === 'hourly' ? 'Same for any group size'
-      : t.mode === 'bundle' ? 'Depends on the bundle'
-        : 'Depends on group size';
+    return t.mode === 'bundle' ? 'Depends on the bundle' : 'Same for any group size';
   }
   function rateText(t) {
-    if (t.mode === 'hourly') return t.hourly == null ? '—' : kwd(t.hourly) + ' KWD/h';
-    if (t.mode === 'bundle') {
-      var parts = Object.keys(t.bundle || {}).map(function (k) { return k.replace('Package ', '') + ' ' + kwd(t.bundle[k]); });
-      return (t.hourly == null ? '—' : kwd(t.hourly) + ' normal') + (parts.length ? ' · ' + parts.join(' · ') : '');
-    }
-    if (!t.rates || t.rates.every(function (r) { return r == null; })) return '—';
-    return ['1', '2', '3', '4', '5+'].map(function (lb, i) { return lb + ': ' + kwd(t.rates[i]); }).join(' · ') + ' KWD/h';
+    if (t.hourly == null) return '—';
+    if (t.mode !== 'bundle') return kwd(t.hourly) + ' KWD/h';
+    var parts = Object.keys(t.bundle || {}).map(function (k) { return k.replace('Package ', '') + ' ' + kwd(t.bundle[k]); });
+    return kwd(t.hourly) + ' normal' + (parts.length ? ' · ' + parts.join(' · ') : '');
   }
-  function hasRate(t) {
-    if (t.mode === 'hourly' || t.mode === 'bundle') return t.hourly != null;
-    return (t.rates || []).some(function (r) { return r != null; });
-  }
+  function hasRate(t) { return t.hourly != null; }
 
   function render(el) {
     el.appendChild(h('div', { class: 'an-head' }, [h('h2', { text: 'Pricing' })]));
@@ -88,8 +79,7 @@
         var tr = h('tr', { 'data-teacher': t.id }, [
           h('td', {}, [h('strong', { text: t.name })]),
           h('td', { text: modeLabel(t) }),
-          h('td', { class: 'an-num', style: 'white-space:normal;max-width:360px', text: rateText(t) }),
-          h('td', { class: 'an-num', text: t.cut ? 'Yes — org takes 10%' : 'No' }),
+          h('td', { class: 'an-num', style: 'white-space:normal;max-width:380px', text: rateText(t) }),
           h('td', { class: 'an-num', text: t.since || '—' })
         ]);
         if (!hasRate(t)) tr.appendChild(h('td', {}, [h('span', { class: 'an-badge warn', text: 'No rate yet' })]));
@@ -97,10 +87,9 @@
         rt.appendChild(tr);
       });
       el.appendChild(h('div', { class: 'an-tablewrap' }, [h('table', { class: 'an-table', id: 'anTeacherRates' }, [
-        h('thead', {}, [h('tr', {}, ['Teacher', 'How he is paid', 'Rate (KWD / hour)', '10% cut', 'Since', ''].map(function (x, i) { return h('th', { class: (i >= 2 && i <= 4) ? 'an-num' : '', text: x }); }))]),
+        h('thead', {}, [h('tr', {}, ['Teacher', 'How he is paid', 'Rate (KWD / hour)', 'Since', ''].map(function (x, i) { return h('th', { class: (i >= 2 && i <= 3) ? 'an-num' : '', text: x }); }))]),
         rt])]));
-      el.appendChild(h('p', { class: 'an-note', text: 'Read only. A teacher\'s rate is set on his own profile — Teachers → the teacher → Edit → Hourly rate — in one of three modes: one rate for any class, a rate per class size (5+ is a flat hourly rate), or a rate per bundle on top of a normal rate. A change counts from its start date: each class is paid at the terms in force when it started.' }));
-      el.appendChild(h('p', { class: 'an-note', text: 'The 10% cut is taken on the teacher\'s monthly gross in Payroll, not on a single class.' }));
+      el.appendChild(h('p', { class: 'an-note', text: 'Read only. A teacher\'s rate is set on his own profile — Teachers → the teacher → Edit → Hourly rate — in one of two modes: one rate for any class, or a rate per bundle on top of a normal rate for the classes no bundle pays for. A change counts from its start date: each class is paid at the terms in force when it started.' }));
     }
   }
 
