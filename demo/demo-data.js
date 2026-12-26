@@ -363,7 +363,6 @@
         'appointments/availability': [],
         'appointments/trials': [],
         'appointments/quote': { hours: 1, price_kwd: 17, total_kwd: 17 },
-        'bundles': [],
         'payment-links': [],
         'ratings': [],
         'app-messages': [],
@@ -385,11 +384,12 @@
         var seg = path.split('/');
         var c = seg[0];
 
-        // 1. an exact list or composite
-        if (Object.prototype.hasOwnProperty.call(LISTS, path)) return json(LISTS[path]);
+        // 1. an exact list or composite (reads only: a write to a collection falls
+        //    through to step 3, where it creates a record instead of echoing the list)
+        if (method === 'GET' && Object.prototype.hasOwnProperty.call(LISTS, path)) return json(LISTS[path]);
 
-        // 2. a top-level shape that is not a list
-        if (Object.prototype.hasOwnProperty.call(EXTRA, path)) {
+        // 2. a top-level shape that is not a list (reads only, like step 1)
+        if (method === 'GET' && Object.prototype.hasOwnProperty.call(EXTRA, path)) {
             var v = EXTRA[path];
             return json(typeof v === 'function' ? v() : v);
         }
