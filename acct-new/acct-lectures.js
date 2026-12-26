@@ -19,6 +19,9 @@
 
   function status(l) {
     if (l.imported) return h('span', { class: 'an-badge', text: 'Imported' });
+    // A class that is not happening has nothing pending: the Class column already
+    // says Cancelled or No-show.
+    if (l.status === 'Cancelled') return h('span', { class: 'an-hint', text: '\u2014' });
     if (l.rec.ignore || (l.rec.teacher && l.rec.student)) return h('span', { class: 'an-badge ok', text: 'Done' });
     return h('span', { class: 'an-badge warn', text: 'Pending' });
   }
