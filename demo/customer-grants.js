@@ -88,7 +88,10 @@
         '.jm-g-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}',
         '.jm-g-btn{padding:6px 12px;border-radius:8px;border:1px solid rgba(155,163,194,.2);background:transparent;color:#C7CCE0;cursor:pointer;font-size:.8rem}',
         '.jm-g-btn.primary{background:#5B61C9;border-color:#5B61C9;color:#fff}',
-        '.jm-g-note{font-size:.72rem;color:#636D8C;margin:8px 0 0}'
+        '.jm-g-note{font-size:.72rem;color:#636D8C;margin:8px 0 0}',
+        '.jm-g-modes{display:flex;gap:6px;flex-wrap:wrap}',
+        '.jm-g-mode{font-size:.74rem;padding:5px 10px;border-radius:999px;border:1px solid rgba(155,163,194,.25);background:transparent;color:#C7CCE0;cursor:pointer}',
+        '.jm-g-mode.picked{background:rgba(123,128,212,.25);border-color:rgba(123,128,212,.6);color:#E6E7FF}'
     ].join('\n');
     document.head.appendChild(css);
 
@@ -113,8 +116,8 @@
             rows.forEach(function (g) {
                 var voided = g.status === 'Void';
                 html += '<tr' + (voided ? ' class="jm-g-voided"' : '') + ' data-grant="' + g.id + '">' +
-                    '<td>' + esc(g.bundle) + '</td>' +
-                    '<td class="jm-num">' + h1(g.hours) + ' h</td>' +
+                    '<td>' + esc(g.bundle) + (g.mode === 'topup' ? ' <span class="jm-g-tag">Top-up</span>' : '') + '</td>' +
+                    '<td class="jm-num">' + h1(g.hours) + ' h' + (g.extra > 0 && g.mode === 'bundle' ? ' <span style="color:#636D8C">(' + h1(g.hours - g.extra) + ' + ' + h1(g.extra) + ' extra)</span>' : '') + '</td>' +
                     '<td><span class="jm-g-tag">' + esc(g.paid) + '</span></td>' +
                     '<td class="jm-num">' + f3(g.price) + '</td>' +
                     '<td>' + (g.proof && g.proof !== '—' ? '<a href="#" onclick="return false" style="color:#8B90D8">' + esc(g.proof) + '</a>' : '—') + '</td>' +
@@ -148,45 +151,176 @@
         return close;
     }
 
+    // The platform's grant form has three things to give and five ways to pay
+    // (manual pp. 473-475): a bundle (with optional extra hours), a top-up of a
+    // bundle the student already holds at that bundle's price per hour (p.474),
+    // or a manual credit of hours with no bundle at all. A paid grant writes the
+    // money into Accounting → Entries; a free one writes nothing (p.473).
     function grantModal(id) {
         var bundles = bundleList();
-        var opts = bundles.map(function (b, i) { return '<option value="' + i + '">' + esc(b.name) + ' — ' + b.hours + ' h — ' + f3(b.price) + ' KWD</option>'; }).join('');
-        var body = '<div class="jm-g-field"><label>Bundle</label><select data-f="bundle">' + opts + '</select></div>' +
-            '<div class="jm-g-row"><div class="jm-g-field" style="flex:1"><label>Hours</label><input data-f="hours" type="number" step="0.5" min="0"></div>' +
-            '<div class="jm-g-field" style="flex:1"><label>Price (KWD)</label><input data-f="price" type="number" step="0.001" min="0"></div></div>' +
-            '<div class="jm-g-field"><label>Paid</label><select data-f="paid"><option value="Paid">Paid</option><option value="Free">Free</option></select></div>' +
-            '<div class="jm-g-field"><label>Proof (file name, optional)</label><input data-f="proof" type="text" placeholder="—"></div>' +
+        var cust = nameOf(id);
+        var S = store();
+        var held = bundles.filter(function (b) {
+            return rowsFor(id).some(function (g) { return g.status !== 'Void' && g.bundle === b.name; });
+        });
+        var mode = 'bundle';
+        var body =
+            '<div class="jm-g-field"><label>What are you giving?</label><div class="jm-g-modes">' +
+              '<button type="button" class="jm-g-mode picked" data-mode="bundle">Bundle</button>' +
+              '<button type="button" class="jm-g-mode" data-mode="topup">Top-up (extra hours)</button>' +
+              '<button type="button" class="jm-g-mode" data-mode="manual">Manual credit</button>' +
+            '</div></div>' +
+            '<div class="jm-g-field" data-w="bundle"><label>Bundle</label><select data-f="bundle"></select></div>' +
+            '<div class="jm-g-row">' +
+              '<div class="jm-g-field" style="flex:1"><label data-f="hoursLabel">Extra hours (optional)</label><input data-f="hours" type="number" step="0.5" min="0"></div>' +
+              '<div class="jm-g-field" style="flex:1"><label>Price (KWD)</label><input data-f="price" type="number" step="0.001" min="0"></div>' +
+            '</div>' +
+            '<p class="jm-g-note" data-f="line"></p>' +
+            '<div class="jm-g-field"><label>Payment</label><select data-f="paid"><option value="Paid">Paid</option><option value="Free">Free</option></select></div>' +
+            '<div data-w="pay">' +
+              '<div class="jm-g-field"><label>How did this money arrive?</label><select data-f="how">' +
+                '<option value="receipt">Receipt / proof</option>' +
+                '<option value="deema">Deema order number</option>' +
+                '<option value="wamd">Wamd bank transfer</option>' +
+                '<option value="link">Send a payment link</option>' +
+              '</select></div>' +
+              '<div class="jm-g-field" data-w="proof"><label>Payment proof (file name)</label><input data-f="proof" type="text" placeholder="receipt.pdf"></div>' +
+              '<div class="jm-g-field" data-w="into"><label>Received into</label><select data-f="into"><option value="Cash">Cash</option><option value="Bank">Bank</option></select></div>' +
+              '<div class="jm-g-field" data-w="deema" style="display:none"><label>Deema order number</label><input data-f="deema" type="text" placeholder="3 to 64 characters"></div>' +
+              '<div class="jm-g-field" data-w="wamd" style="display:none"><label>Wamd reference (optional)</label><input data-f="wamd" type="text"></div>' +
+            '</div>' +
             '<div class="jm-g-field"><label>Recorded by</label><input data-f="by" type="text" value="Staff A"></div>';
-        var close = modal('Grant a bundle to this student', body, function (back) {
-            var sel = back.querySelector('[data-f="bundle"]');
-            var b = bundles[parseInt(sel.value, 10)] || bundles[0];
-            var hours = parseFloat(back.querySelector('[data-f="hours"]').value);
-            var price = parseFloat(back.querySelector('[data-f="price"]').value);
-            var paid = back.querySelector('[data-f="paid"]').value;
-            var proof = back.querySelector('[data-f="proof"]').value.trim();
-            var by = back.querySelector('[data-f="by"]').value.trim() || 'Staff A';
-            if (!(hours > 0)) { hours = b.hours; }
-            if (!(price >= 0)) { price = b.price; }
-            var g = { id: 'S-' + (++seq), bundle: b.name, hours: hours, paid: paid, price: price, proof: proof || '—', by: by, date: todayLabel(), status: 'Active' };
+        modal('Grant to this student', body, function (back) {
+            var q = function (k) { return back.querySelector('[data-f="' + k + '"]'); };
+            var paid = q('paid').value === 'Paid';
+            var how = q('how').value;
+            var by = q('by').value.trim() || 'Staff A';
+            var hours = parseFloat(q('hours').value) || 0;
+            var price = parseFloat(q('price').value);
+            var bundleName, what, extra = 0, label;
+            if (mode === 'manual') {
+                if (!(hours > 0)) { alert('Type how many hours to give.'); return false; }
+                bundleName = 'Manual credit';
+                label = 'Manual credit';
+                what = 'Manual credit — ' + h1(hours) + ' h';
+                if (!(price >= 0)) price = 0;
+            } else {
+                var list = (mode === 'topup' ? held : bundles);
+                var b = list[parseInt(q('bundle').value, 10)] || list[0];
+                if (!b) { alert(mode === 'topup' ? 'This student holds no bundle. Grant a bundle first, or give a manual credit.' : 'No bundle in the catalogue.'); return false; }
+                bundleName = b.name;
+                label = b.name;
+                if (mode === 'topup') {
+                    if (!(hours > 0)) { alert('Type how many hours to add.'); return false; }
+                    extra = hours;
+                    what = b.name + ' top-up — ' + h1(hours) + ' h';
+                } else {
+                    extra = hours > 0 ? hours : 0;
+                    hours = b.hours + extra;
+                    what = b.name + ' bundle — ' + h1(hours) + ' h' + (extra ? ' (' + h1(b.hours) + ' h + ' + h1(extra) + ' h extra)' : '');
+                }
+                if (!(price >= 0)) price = b.price + extra * (b.hours > 0 ? b.price / b.hours : 0);
+            }
+            if (paid && how === 'deema' && !q('deema').value.trim()) { alert('Type the Deema order number.'); return false; }
+            if (paid && how === 'receipt' && !q('proof').value.trim()) { alert('Attach the receipt: type the proof file name.'); return false; }
+            if (paid && !(price > 0)) { alert('Type what the student paid.'); return false; }
+            var g = {
+                id: 'S-' + (++seq), bundle: label, hours: hours, extra: extra,
+                paid: paid ? 'Paid' : 'Free', price: paid ? price : 0,
+                proof: paid && how === 'receipt' ? (q('proof').value.trim() || '—') : '—',
+                by: paid && how === 'link' ? '—' : by, date: todayLabel(), status: 'Active',
+                mode: mode, how: paid ? how : null
+            };
             rowsFor(id).unshift(g);
-            var S = store();
-            if (S) {
-                S.grants = S.grants || [];
-                S.grants.push({ id: g.id, customer: nameOf(id), bundle: g.bundle, hours: hours, price: price, date: new Date().toISOString().slice(0, 10), link: null });
-                S.moves = S.moves || [];
-                S.moves.push({ customer: nameOf(id), date: new Date().toISOString().slice(0, 10), what: g.bundle + ' bundle — ' + h1(hours) + ' h', pool: poolKey(g.bundle), h: hours, k: price, kind: 'credit', ref: g.id });
+            var S2 = store();
+            if (S2) {
+                S2.grants = S2.grants || [];
+                S2.grants.push({ id: g.id, customer: cust, bundle: bundleName, hours: hours, price: paid ? price : 0, date: new Date().toISOString().slice(0, 10), link: null, kind: mode, extra: extra });
+                S2.moves = S2.moves || [];
+                S2.moves.push({ customer: cust, date: new Date().toISOString().slice(0, 10), what: what, pool: poolKey(bundleName), h: hours, k: paid ? price : 0, kind: 'credit', ref: g.id });
+                // A paid grant writes the money into Entries; a free one writes nothing (p.473).
+                if (paid) {
+                    if (how === 'link') {
+                        var link = {
+                            id: 'PL-' + (S2._pl = (S2._pl || 300) + 1), title: label + (mode === 'topup' ? ' top-up' : ' bundle') + ' — ' + cust,
+                            customer: cust, purpose: mode === 'manual' ? 'Custom' : 'Bundle', amount: price, status: 'Active', gw: '', method: '', date: new Date().toISOString().slice(0, 10),
+                            payout: false, refunded: 0,
+                            grant: { customer: cust, bundle: bundleName, hours: hours, what: what }
+                        };
+                        S2.links.unshift(link);
+                        g.proof = 'link ' + link.id;
+                        g.link = link.id;
+                        repaint(id);
+                        return;
+                    }
+                    var U = window.JamAcctNew.util, A = U.A;
+                    var acct = how === 'deema' ? A.deema : (how === 'wamd' ? A.bank : (q('into').value === 'Bank' ? A.bank : A.cash));
+                    var memo = (mode === 'manual' ? 'Manual credit' : (mode === 'topup' ? 'Top-up' : 'Bundle')) + ' — ' + label + ' (' + cust + ')';
+                    if (how === 'deema') memo += ' · Deema ' + q('deema').value.trim();
+                    if (how === 'wamd' && q('wamd').value.trim()) memo += ' · Wamd ' + q('wamd').value.trim();
+                    var eid = S2.post({ type: 'link', ref: g.id, label: 'Grant ' + g.id }, new Date().toISOString().slice(0, 10), memo, [{ acct: acct, dr: price }, { acct: A.stud, cr: price }]);
+                    g.entry = eid;
+                }
             }
             repaint(id);
-        }, 'Grant');
-        // prefill from the first bundle
+        }, 'Save grant');
         var back = document.querySelector('.jm-g-modal:last-of-type');
-        var set = function () {
-            var b = bundles[parseInt(back.querySelector('[data-f="bundle"]').value, 10)] || bundles[0];
-            back.querySelector('[data-f="hours"]').value = b.hours;
-            back.querySelector('[data-f="price"]').value = b.price;
-        };
-        back.querySelector('[data-f="bundle"]').addEventListener('change', set);
-        set();
+        var q = function (k) { return back.querySelector('[data-f="' + k + '"]'); };
+        function fillBundles() {
+            var list = (mode === 'topup' ? held : bundles);
+            q('bundle').innerHTML = list.length
+                ? list.map(function (b, i) { return '<option value="' + i + '">' + esc(b.name) + ' — ' + b.hours + ' h — ' + f3(b.price) + ' KWD' + (b.hours > 0 ? ' · ' + f3(b.price / b.hours) + '/h' : '') + '</option>'; }).join('')
+                : '<option value="">' + (mode === 'topup' ? 'This student holds no bundle' : 'No bundles') + '</option>';
+            recalc();
+        }
+        function recalc() {
+            var list = (mode === 'topup' ? held : bundles);
+            var b = list[parseInt(q('bundle').value, 10)] || list[0];
+            var h = parseFloat(q('hours').value) || 0;
+            if (mode === 'manual') {
+                q('hoursLabel').textContent = 'Hours';
+                if (q('price').value === '') q('price').value = '';
+                q('line').textContent = h > 0 ? h1(h) + ' h on the student\\u2019s balance, no bundle.' : 'Hours with no bundle.';
+                return;
+            }
+            if (!b) { q('line').textContent = mode === 'topup' ? 'This student holds no bundle — grant one first, or give a manual credit.' : ''; return; }
+            var rate = b.hours > 0 ? b.price / b.hours : 0;
+            if (mode === 'topup') {
+                q('hoursLabel').textContent = 'Extra hours';
+                q('line').textContent = h > 0 ? h1(h) + ' h × ' + f3(rate) + '/h = ' + f3(h * rate) + ' KWD' : 'Hours added to ' + b.name + ' at ' + f3(rate) + '/h.';
+                q('price').value = h > 0 ? f3(h * rate) : '';
+            } else {
+                q('hoursLabel').textContent = 'Extra hours (optional)';
+                q('line').textContent = h1(b.hours) + ' h + ' + h1(h) + ' h extra = ' + h1(b.hours + h) + ' h · ' + f3(b.price + h * rate) + ' KWD';
+                q('price').value = f3(b.price + h * rate);
+            }
+        }
+        function syncPay() {
+            var paid = q('paid').value === 'Paid';
+            back.querySelector('[data-w="pay"]').style.display = paid ? '' : 'none';
+            var how = q('how').value;
+            back.querySelector('[data-w="proof"]').style.display = paid && how === 'receipt' ? '' : 'none';
+            back.querySelector('[data-w="into"]').style.display = paid && how === 'receipt' ? '' : 'none';
+            back.querySelector('[data-w="deema"]').style.display = paid && how === 'deema' ? '' : 'none';
+            back.querySelector('[data-w="wamd"]').style.display = paid && how === 'wamd' ? '' : 'none';
+        }
+        [].forEach.call(back.querySelectorAll('.jm-g-mode'), function (btn) {
+            btn.addEventListener('click', function () {
+                mode = btn.getAttribute('data-mode');
+                [].forEach.call(back.querySelectorAll('.jm-g-mode'), function (x) { x.classList.remove('picked'); });
+                btn.classList.add('picked');
+                back.querySelector('[data-w="bundle"]').style.display = mode === 'manual' ? 'none' : '';
+                q('price').value = '';
+                q('hours').value = '';
+                fillBundles();
+            });
+        });
+        q('bundle').addEventListener('change', recalc);
+        q('hours').addEventListener('input', recalc);
+        q('paid').addEventListener('change', syncPay);
+        q('how').addEventListener('change', syncPay);
+        fillBundles();
+        syncPay();
     }
 
     function voidModal(id, grantId) {
