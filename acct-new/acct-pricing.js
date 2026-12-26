@@ -8,7 +8,7 @@
    prices from. No separate Subscriptions page. Fake numbers, no API calls. */
 (function () {
   var J = window.JamAcctNew, S = J.store, U = J.util, h = U.h, r3 = U.r3;
-  var draft = null, bDraft = null;
+  var draft = null, bDraft = null, discDraft = null;
 
   function numIn(v, cb, id) {
     var i = h('input', { class: 'an-input num', type: 'number', step: '0.001', min: 0, value: v == null ? '' : v, id: id });
@@ -56,28 +56,45 @@
     el.appendChild(h('p', { class: 'an-note', text: 'The catalogue the class form and the payment link form sell from: a name, a number of hours and a price. Price per hour (price ÷ hours) is what extra hours and top-ups of that bundle cost. A bundle is never deleted — disable the ones you no longer sell; students who hold it keep their hours. A new price applies to grants made from now on.' }));
   }
 
+  // The single-hour price, kept inside the packages: first hour 17.000, each
+  // additional hour in the same class 15.000, fixed whatever the number of students
+  // (owner, 2026-12-26). A class can also be sold with a discount: a percentage or
+  // a fixed amount off, per student.
   function classSection(el) {
     if (!draft) draft = JSON.parse(JSON.stringify(S.pricing.groups));
-    el.appendChild(h('div', { class: 'an-head' }, [h('h3', { style: 'margin:0', text: 'Class prices' }),
+    if (!S.pricing.discount) S.pricing.discount = { type: '%', value: 0 };
+    if (!discDraft) discDraft = { type: S.pricing.discount.type, value: S.pricing.discount.value };
+    var g = draft[0];
+    el.appendChild(h('div', { class: 'an-head' }, [h('h3', { style: 'margin:0', text: 'Single hours — the price of one class' }),
       h('div', { class: 'an-actions' }, [
         h('button', { class: 'an-btn primary', id: 'btnSavePrice', text: 'Save class prices', onclick: function () {
-          S.pricing.groups = draft; draft = null;
+          var f = g.first, a = g.add;
+          draft.forEach(function (row) { row.first = f; row.add = a; });
+          S.pricing.groups = draft; S.pricing.discount = { type: discDraft.type, value: r3(discDraft.value || 0) }; draft = null; discDraft = null;
           S.lectures.forEach(function (l) {
             if (!l.rec.student && !l.imported) l.price = S.classPrice(l.g, l.hours);
             if (!l.rec.teacher && !l.imported) l.tamt = S.teacherAmount(l.tid, l.g, l.hours);
           });
           J.toast('Saved. New prices apply to future bookings only.'); S.emit();
         } }),
-        h('button', { class: 'an-btn', text: 'Discard', onclick: function () { draft = null; S.emit(); } })])]));
+        h('button', { class: 'an-btn', text: 'Discard', onclick: function () { draft = null; discDraft = null; S.emit(); } })])]));
     var tb = h('tbody');
-    draft.forEach(function (g) {
-      tb.appendChild(h('tr', {}, [h('td', { text: g.size }),
-        h('td', { class: 'an-num' }, [numIn(g.first, function (v) { g.first = v; })]),
-        h('td', { class: 'an-num' }, [numIn(g.add, function (v) { g.add = v; })])]));
-    });
+    tb.appendChild(h('tr', {}, [h('td', { text: 'Any class, any number of students' }),
+      h('td', { class: 'an-num' }, [numIn(g.first, function (v) { g.first = v; })]),
+      h('td', { class: 'an-num' }, [numIn(g.add, function (v) { g.add = v; })])]));
     el.appendChild(h('div', { class: 'an-tablewrap' }, [h('table', { class: 'an-table', id: 'anPriceGroups' }, [
-      h('thead', {}, [h('tr', {}, ['Group size', 'First hour (KWD)', 'Each additional hour (KWD)'].map(function (x, i) { return h('th', { class: i ? 'an-num' : '', text: x }); }))]), tb])]));
-    el.appendChild(h('p', { class: 'an-note', text: '5+ prices are per student: a five-student class collects the price five times. A class under an hour is charged by the minute at the first-hour price. The class form takes its price from this table, and a change here affects classes booked from now on only — every class keeps the prices it was booked at.' }));
+      h('thead', {}, [h('tr', {}, ['Class', 'First hour (KWD)', 'Each additional hour (KWD)'].map(function (x, i) { return h('th', { class: i ? 'an-num' : '', text: x }); }))]), tb])]));
+    el.appendChild(h('p', { class: 'an-note', text: 'The price of a class is its first hour plus each additional hour in the same class: 17.000 + 15.000 = 32.000 for two hours. It is the same for every class, whatever the number of students: each student is charged his own price in the accounts.' }));
+
+    // Discount — a percentage or a fixed amount, set here and changed per student.
+    el.appendChild(h('h3', { style: 'margin:18px 0 8px', text: 'Discount' }));
+    var dType = sel(['%', 'KWD'], discDraft.type, 'discType', function (v) { discDraft.type = v; S.emit(); });
+    var dVal = numIn(discDraft.value, function (v) { discDraft.value = v; });
+    var sample = S.classPrice(1, 1);
+    var off = discDraft.type === 'KWD' ? Math.min(discDraft.value || 0, sample) : r3(sample * (discDraft.value || 0) / 100);
+    el.appendChild(h('div', { class: 'an-filters' }, [lab('DISCOUNT ON A CLASS', dType), lab('VALUE', dVal),
+      h('span', { class: 'an-hint', text: 'A one-hour class of ' + money(sample) + ' becomes ' + money(r3(sample - off)) + ' KWD' })]));
+    el.appendChild(h('p', { class: 'an-note', text: 'This is the discount the class form and the payment link form start from; it can be changed for one student without touching it. A percentage comes off the student\'s own price; a fixed amount comes off the same way. In the accounts the discount is its own line (Dr 4800 Discounts), so revenue stays the full price and the discount is visible as a cost of selling.' }));
   }
 
   function teacherSection(el) {
@@ -113,7 +130,7 @@
   }
 
   function render(el) {
-    el.appendChild(h('div', { class: 'an-head' }, [h('h2', { text: 'Pricing' }), h('span', { class: 'an-note', style: 'margin:0', text: 'One page: the bundles, then the class prices. The class form and the payment link form read their prices from here, nowhere else.' })]));
+    el.appendChild(h('div', { class: 'an-head' }, [h('h2', { text: 'Pricing' }), h('span', { class: 'an-note', style: 'margin:0', text: 'One page for every price: the packages, the single-hour price inside them, and the discount. The class form and the payment link form read their prices from here, nowhere else.' })]));
     bundlesSection(el);
     classSection(el);
     teacherSection(el);
