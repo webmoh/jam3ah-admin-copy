@@ -133,6 +133,31 @@
 
   // A class paid by its link — the owner's rule (2026-12-26). Every step is
   // written where it lands, and the five steps are listed back on this screen.
+  // Every active link is marked paid from here — a class link, a bundle link or a
+  // top-up — and the gateway is chosen on the link itself (review 2026-12-26).
+  function askPaid(p) {
+    var gw = h('select', { class: 'an-select', id: 'mpGw' }, [h('option', { value: 'Payzah', text: 'Payzah' }), h('option', { value: 'Deema', text: 'Deema' })]);
+    gw.value = p.gw || 'Payzah';
+    var meth = h('select', { class: 'an-select', id: 'mpMethod' }, ['KNET', 'Card', 'Every payment'].map(function (x) { return h('option', { value: x, text: x }); }));
+    meth.value = p.method || (gw.value === 'Deema' ? 'Every payment' : 'KNET');
+    var info = h('p', { class: 'an-note' });
+    function fee() {
+      var f = S.fee(gw.value, meth.value, p.amount);
+      info.textContent = p.id + ' / ' + p.customer + ' / ' + money(p.amount) + ' KWD — ' + gw.value + ' ' + meth.value + ' — the gateway fee is ' + money(f) + ' KWD, so ' + money(r3(p.amount - f)) + ' reaches the bank.';
+    }
+    gw.addEventListener('change', function () { meth.value = gw.value === 'Deema' ? 'Every payment' : 'KNET'; fee(); });
+    meth.addEventListener('change', fee);
+    fee();
+    var body = h('div', {}, [
+      h('div', { class: 'an-field' }, [h('label', { text: 'Gateway' }), gw]),
+      h('div', { class: 'an-field' }, [h('label', { text: 'Method' }), meth]),
+      info]);
+    J.modal('Mark ' + p.id + ' paid', body, [{ label: 'Close' }, { label: 'Mark paid', cls: 'primary', fn: function () {
+      p.gw = gw.value; p.method = meth.value;
+      markPaid(p);
+    } }]);
+  }
+
   function markPaid(p) {
     var l = S.lectures.filter(function (x) { return x.n === p.lec; })[0];
     var r = S.payLink(p);
@@ -230,7 +255,7 @@
     }).forEach(function (p) {
       var cls = p.status === 'Paid' ? 'ok' : p.status === 'Active' ? 'info' : 'bad';
       var acts = h('div', { class: 'an-btnrow' });
-      if (p.status === 'Active' && p.lec) acts.appendChild(h('button', { class: 'an-btn small', 'data-act': 'mark-paid', 'data-link': p.id, text: 'Mark paid', onclick: function () { markPaid(p); } }));
+      if (p.status === 'Active') acts.appendChild(h('button', { class: 'an-btn small', 'data-act': 'mark-paid', 'data-link': p.id, text: 'Mark paid', onclick: function () { askPaid(p); } }));
       if (p.status === 'Active') acts.appendChild(h('button', { class: 'an-btn small danger', 'data-act': 'cancel', 'data-link': p.id, text: 'Cancel', onclick: function () { cancelModal(p); } }));
       if (p.status === 'Paid') acts.appendChild(h('button', { class: 'an-btn small', 'data-act': 'refund', 'data-link': p.id, disabled: p.refunded >= p.amount, text: 'Refund', onclick: function () { refundModal(p); } }));
       if (p.manual) acts.appendChild(h('button', { class: 'an-btn small danger', 'data-act': 'undo-wamd', text: 'Undo', onclick: function () { undoWamd(p); } }));
