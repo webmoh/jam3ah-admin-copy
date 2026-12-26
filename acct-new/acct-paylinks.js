@@ -43,6 +43,8 @@
       if (completed.checked) e2 = S.postOp('refund_rev', src, S.TODAY, 'Revenue refund (' + p.customer + ')', pkV.lines());
       p.refunded = r3(p.refunded + a); if (!p.payout) p.refUncl = r3((p.refUncl || 0) + a);
       (p.refunds = p.refunds || []).push({ a: a, e1: e1, e2: e2 });
+      // the money came back, so the commission it earned goes back with it
+      S.reverseCommission(p.by, a, { type: 'commission', ref: p.id, label: 'Payment link ' + p.id }, 'refund on ' + p.id);
       J.toast('Refund of ' + money(a) + ' booked'); S.emit();
     } }]);
   }
@@ -323,4 +325,5 @@
 
   J.register('paylinks', { label: 'Payment links', tag: 'AS IS + 3 buttons', render: render });
 })();
+
 
