@@ -113,7 +113,14 @@
   // (Focus 62 ÷ 4 = 15.500/h, so a 2 h class is 31.000). 17/15 stays for the
   // classes that are not on a bundle.
   store.bundlePrice = function (bundleName, hours) {
-    var b = store.bundle(bundleName);
+    if (!bundleName) return null;
+    // read the catalogue directly: this runs while the demo data is still being
+    // built, before store.bundle() exists.
+    var list = (store.bundles && store.bundles.length ? store.bundles : (store.pricing && store.pricing.packages) || []);
+    var want = String(bundleName).toLowerCase().replace(/^package\s+/, '');
+    var b = list.filter(function (x) {
+      return String(x.name).toLowerCase().replace(/^package\s+/, '') === want;
+    })[0];
     if (!b || !(b.hours > 0)) return null;
     return r3((b.price / b.hours) * Math.max(0, Number(hours) || 0));
   };
