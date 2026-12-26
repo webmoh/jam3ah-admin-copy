@@ -355,7 +355,7 @@
                 // no hours left on the balance means nothing left to discount.
                 if (g.paid === 'Free' && g.value > 0) {
                     var U3 = window.JamAcctNew.util, A3 = U3.A;
-                    S2.postOp('free_grant', { type: 'link', ref: g.id, label: 'Grant ' + g.id }, new Date().toISOString().slice(0, 10),
+                    S.postOp('free_grant', { type: 'link', ref: g.id, label: 'Grant ' + g.id }, new Date().toISOString().slice(0, 10),
                         'Free grant ' + g.id + ' voided — discount reversed (' + nameOf(id) + ')',
                         [{ acct: A3.stud, dr: g.value }, { acct: A3.disc, cr: g.value }]);
                 }
