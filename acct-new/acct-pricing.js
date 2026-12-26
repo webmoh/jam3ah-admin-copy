@@ -10,6 +10,14 @@
   var J = window.JamAcctNew, S = J.store, U = J.util, h = U.h, r3 = U.r3;
   var draft = null, bDraft = null, discDraft = null;
 
+  function sel(opts, v, id, onchange) {
+    var s = h('select', { class: 'an-select', id: id });
+    opts.forEach(function (o) { var e = h('option', { text: o, value: o }); if (o === v) e.selected = true; s.appendChild(e); });
+    if (onchange) s.addEventListener('change', function () { onchange(s.value); });
+    return s;
+  }
+  function lab(t, el) { return h('div', { class: 'an-field', style: 'margin:0' }, [h('label', { text: t }), el]); }
+
   function numIn(v, cb, id) {
     var i = h('input', { class: 'an-input num', type: 'number', step: '0.001', min: 0, value: v == null ? '' : v, id: id });
     i.addEventListener('input', function () { cb(i.value === '' ? null : parseFloat(i.value)); });
