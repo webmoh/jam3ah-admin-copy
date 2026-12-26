@@ -49,9 +49,12 @@
     var date = h('input', { class: 'an-input', id: 'aeDate', type: 'date', value: S.TODAY });
     var err = h('div', { class: 'an-err' });
     var howRow = h('div', { class: 'an-field' }, [h('label', { text: 'How did this money arrive?' }), how]);
-    var proofRow = h('div', { class: 'an-field' }, [h('label', { text: 'Receipt / proof (file name)' }), proof]);
-    var refRow = h('div', { class: 'an-field', id: 'aeRefRow', style: 'display:none' }, [h('label', { id: 'aeRefLabel', text: 'Deema order number' }), ref]);
-    var intoRow = h('div', { class: 'an-field' }, [h('label', { id: 'aeIntoLabel', text: 'Received into' }), into]);
+    var proofLabel = h('label', { text: 'Receipt / proof (file name)' });
+    var intoLabel = h('label', { text: 'Received into' });
+    var refLabel = h('label', { text: 'Deema order number' });
+    var proofRow = h('div', { class: 'an-field' }, [proofLabel, proof]);
+    var refRow = h('div', { class: 'an-field', id: 'aeRefRow', style: 'display:none' }, [refLabel, ref]);
+    var intoRow = h('div', { class: 'an-field' }, [intoLabel, into]);
     var kindRow = h('div', { class: 'an-btnrow' });
     ['in', 'out'].forEach(function (k) {
       var b = h('button', { class: 'an-chip' + (k === 'in' ? ' active' : ''), 'data-kind': k, text: k === 'in' ? 'Money in (income)' : 'Money out (one-off expense)' });
@@ -60,8 +63,8 @@
         [].forEach.call(kindRow.children, function (x) { x.classList.remove('active'); });
         b.classList.add('active');
         howRow.style.display = k === 'in' ? '' : 'none';
-        intoRow.querySelector('label').textContent = k === 'in' ? 'Received into' : 'Paid from';
-        proofRow.querySelector('label').textContent = k === 'in' ? 'Receipt / proof (file name)' : 'Invoice file (optional)';
+        intoLabel.textContent = k === 'in' ? 'Received into' : 'Paid from';
+        proofLabel.textContent = k === 'in' ? 'Receipt / proof (file name)' : 'Invoice file (optional)';
         sync();
       });
       kindRow.appendChild(b);
@@ -70,7 +73,7 @@
       var hw = how.value;
       proofRow.style.display = kind === 'in' ? (hw === 'receipt' ? '' : 'none') : '';
       refRow.style.display = kind === 'in' && hw !== 'receipt' ? '' : 'none';
-      document.getElementById('aeRefLabel').textContent = hw === 'wamd' ? 'Wamd reference (optional)' : 'Deema order number';
+      refLabel.textContent = hw === 'wamd' ? 'Wamd reference (optional)' : 'Deema order number';
       intoRow.style.display = kind === 'in' && hw !== 'receipt' ? 'none' : '';
     }
     how.addEventListener('change', sync);
