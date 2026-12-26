@@ -66,10 +66,13 @@
     // one rate for any class, or a rate per bundle on top of a normal rate for the
     // classes no bundle pays for. (Owner decision: no per-group-size rates, no 10%.)
     teachers: [
-      { id: 't1', name: 'Teacher One', mode: 'hourly', hourly: 9, bundle: {}, since: '2026-10-04', from: '2026-09-22', until: '2027-09-22' },
-      { id: 't2', name: 'Teacher Two', mode: 'hourly', hourly: 10, bundle: {}, since: '2026-10-11', from: '2026-10-01', until: '2027-10-01' },
-      { id: 't3', name: 'Teacher Three', mode: 'hourly', hourly: null, bundle: {}, since: null, from: null, until: null },
-      { id: 't4', name: 'Teacher Four', mode: 'bundle', hourly: 6.5, bundle: { 'Package Quick support': 7.5, 'Package Focus': 7, 'Package Progress': 6.5, 'Package Custom plan': 6 }, since: '2026-11-02', from: null, until: null }],
+      // Owner (2026-12-26): a class that is not on a bundle is paid like the student
+      // side — the first hour at the first-hour rate, every hour after it at the
+      // extra-hour rate. Both start at the Pricing page's single-hour figures.
+      { id: 't1', name: 'Teacher One', mode: 'hourly', hourly: 9, first: 17, extra: 15, bundle: {}, since: '2026-10-04', from: '2026-09-22', until: '2027-09-22' },
+      { id: 't2', name: 'Teacher Two', mode: 'hourly', hourly: 10, first: 17, extra: 15, bundle: {}, since: '2026-10-11', from: '2026-10-01', until: '2027-10-01' },
+      { id: 't3', name: 'Teacher Three', mode: 'hourly', hourly: null, first: 17, extra: 15, bundle: {}, since: null, from: null, until: null },
+      { id: 't4', name: 'Teacher Four', mode: 'bundle', hourly: 6.5, first: 17, extra: 15, bundle: { 'Package Quick support': 7.5, 'Package Focus': 7, 'Package Progress': 6.5, 'Package Custom plan': 6 }, since: '2026-11-02', from: null, until: null }],
     fees: [
       { gw: 'Payzah', method: 'KNET', pct: 1.0, fixed: 0.1 }, { gw: 'Payzah', method: 'Card', pct: 2.5, fixed: 0 },
       { gw: 'Payzah', method: 'Any method', pct: 1.5, fixed: 0 }, { gw: 'Deema', method: 'Every payment', pct: 3.0, fixed: 0 },
@@ -78,6 +81,16 @@
     lectures: [], links: [], recurring: [], employees: []
   };
   store.TODAY = TODAY; store.ME = ME; store.A = A;
+  // The teacher form keeps the two rates; this brings back what was last saved.
+  try {
+    var _savedRates = JSON.parse(localStorage.getItem('jmTeacherHourRates') || '{}');
+    store.teachers.forEach(function (t) {
+      var s = _savedRates[t.name];
+      if (!s) return;
+      if (s.first != null) t.first = s.first;
+      if (s.extra != null) t.extra = s.extra;
+    });
+  } catch (e) {}
   store.on = function (f) { store.listeners.push(f); };
   store.emit = function () { if (store.watchStatuses) store.watchStatuses(); store.listeners.forEach(function (f) { f(); }); };
   store.feeFor = function (gw, method) {
@@ -105,6 +118,17 @@
     if (t.mode === 'bundle' && bundleName && t.bundle && t.bundle[bundleName] != null) {
       rate = t.bundle[bundleName];
       text = String(bundleName).replace('Package ', '') + ' ' + Number(rate).toFixed(3) + ' × ' + hours + ' h';
+    } else if (t.first != null || t.extra != null) {
+      // Not on a bundle: first hour at the first-hour rate, each hour after it at
+      // the extra-hour rate (owner decision 2026-12-26).
+      var firstR = t.first != null ? Number(t.first) : 0;
+      var extraR = t.extra != null ? Number(t.extra) : firstR;
+      var hh = Math.max(1, Number(hours) || 1);
+      var amt = r3(firstR + (hh - 1) * extraR);
+      text = Number(firstR).toFixed(3) + ' first hour'
+        + (hh > 1 ? ' + ' + (hh - 1) + ' × ' + Number(extraR).toFixed(3) : '')
+        + ' = ' + amt.toFixed(3);
+      return { rate: r3(amt / hh), amount: amt, text: text };
     } else if (rate == null) {
       text = 'no rate set';
     } else {
@@ -115,6 +139,7 @@
   store.teacherRate = function (tid) { return store.teacherBasis(tid, 1).rate; };
   store.teacherAmount = function (tid, g, hours, bundleName) {
     var b = store.teacherBasis(tid, hours, bundleName);
+    if (b.amount != null) return b.amount;
     return b.rate == null ? null : r3(b.rate * hours);
   };
 
