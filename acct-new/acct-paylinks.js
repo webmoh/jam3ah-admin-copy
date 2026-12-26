@@ -38,9 +38,9 @@
       var a = r3(parseFloat(amt.value));
       if (!(a > 0) || a > left + 0.0005) { err.textContent = 'Amount must be between 0.001 and ' + money(left); return false; }
       var src = { type: 'refund', ref: p.id, label: 'Refund (' + p.id + ')' };
-            var e1 = S.post(src, S.TODAY, 'Refund to ' + p.customer, pkR.lines());
+            var e1 = S.postOp('refund', src, S.TODAY, 'Refund to ' + p.customer, pkR.lines());
       var e2 = null;
-      if (completed.checked) e2 = S.post(src, S.TODAY, 'Revenue refund (' + p.customer + ')', pkV.lines());
+      if (completed.checked) e2 = S.postOp('refund_rev', src, S.TODAY, 'Revenue refund (' + p.customer + ')', pkV.lines());
       p.refunded = r3(p.refunded + a); if (!p.payout) p.refUncl = r3((p.refUncl || 0) + a);
       (p.refunds = p.refunds || []).push({ a: a, e1: e1, e2: e2 });
       J.toast('Refund of ' + money(a) + ' booked'); S.emit();
@@ -62,7 +62,7 @@
       var g = r3(parseFloat(gross.value)); if (!cust.value.trim() || !(g > 0)) { err.textContent = 'Student and amount are required'; return false; }
       var f = S.fee('Wamd', 'Every payment', g), id = 'PL-W' + (S.links.length + 1);
       var p = { id: id, title: 'Wamd payment' + (ref.value ? ' / ' + ref.value : ''), customer: cust.value.trim(), purpose: 'Custom', amount: g, status: 'Paid', gw: 'Wamd', method: 'Every payment', date: date.value, payout: true, refunded: 0, manual: true };
-      p.eCollect = S.post({ type: 'wamd', ref: id, label: 'Wamd payment ' + id }, date.value, 'Wamd payment from ' + p.customer, pk.lines());
+      p.eCollect = S.postOp('wamd', { type: 'wamd', ref: id, label: 'Wamd payment ' + id }, date.value, 'Wamd payment from ' + p.customer, pk.lines());
       S.links.unshift(p); J.toast('Wamd payment added'); S.emit();
     } }]);
   }
@@ -118,7 +118,7 @@
       var ps = sel(); if (!ps.length) { err.textContent = 'Select at least one link'; return false; }
       var gross = 0; ps.forEach(function (p) { gross += r3(p.amount - (p.refUncl || 0)); }); gross = r3(gross); var got = r3(parseFloat(recv.value));
       if (!(got > 0) || got > gross) { err.textContent = 'Received must be above 0 and not above ' + money(gross); return false; }
-      var id = S.post({ type: 'payout', ref: ps.map(function (p) { return p.id; }).join(','), label: 'Payout (' + ps.map(function (p) { return p.id; }).join(', ') + ')' }, date.value, gw.value + ' payout received',
+      var id = S.postOp('payout_' + gw.value, { type: 'payout', ref: ps.map(function (p) { return p.id; }).join(','), label: 'Payout (' + ps.map(function (p) { return p.id; }).join(', ') + ')' }, date.value, gw.value + ' payout received',
         pk.lines());
       ps.forEach(function (p) { p.payout = true; p.ePayout = id; });
       J.toast('Payout recorded, bank +' + money(got)); S.emit();
