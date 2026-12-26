@@ -108,11 +108,43 @@
   function undoWamd(p) { if (p.refunded) { J.toast('Undo its refunds first'); return; } S.remove(p.eCollect, 'Wamd payment undone'); S.links.splice(S.links.indexOf(p), 1); S.emit(); }
   function undoRefund(p, r) { S.remove(r.e1, 'Refund undone'); if (r.e2) S.remove(r.e2, 'Revenue refund undone'); p.refunded = r3(p.refunded - r.a); if (!p.payout) p.refUncl = r3((p.refUncl || 0) - r.a); p.refunds.splice(p.refunds.indexOf(r), 1); S.emit(); }
 
+  // A class paid by its link — the owner's rule (2026-12-26). Every step is
+  // written where it lands, and the five steps are listed back on this screen.
+  function markPaid(p) {
+    var l = S.lectures.filter(function (x) { return x.n === p.lec; })[0];
+    var r = S.payLink(p);
+    if (r.blocked === 'not-on-bundle') {
+      S.lastPay = { link: p.id, blocked: true, lec: p.lec, steps: [
+        { k: 'Not on a bundle', t: 'Class #' + p.lec + ' has no bundle, so there are no hours to grant. Open question for the owner: where do the hours come from for a class that is not on a bundle?' }] };
+      J.toast('Class #' + p.lec + ' is not on a bundle — nothing was changed');
+      S.emit(); return;
+    }
+    var steps = [];
+    steps.push({ k: '1. Money in', t: 'Entry ' + r.entry + ' — Dr ' + (p.gw === 'Deema' ? A.deema : A.payzah) + ' / Cr ' + A.stud + ' ' + money(p.amount) + ' KWD, source Payment link ' + p.id });
+    if (r.paid) steps.push({ k: '2. Class paid', t: 'Class #' + p.lec + ' is now Paid ' + money(p.amount) + ' (Lectures, Payment column)' });
+    if (r.granted) steps.push({ k: '3. Hours granted', t: '+' + r.granted.hours + ' h on ' + r.granted.bundle + ' to ' + r.granted.customer + ' — grant ' + r.granted.id + ', on the customer’s balance card' });
+    if (r.used) steps.push({ k: '4. Hours used', t: '−' + (l ? l.hours : '') + ' h on ' + (l ? l.bundle : '') + ' — the class is done, so its hours leave the balance' });
+    else if (l && l.bundle) steps.push({ k: '4. Hours used', t: 'Waiting: the class is ' + l.status + ', its hours leave the balance when it is done' });
+    if (r.student) steps.push({ k: '5. Student pressed', t: 'Revenue booked by itself — entry ' + r.student + ', Lectures #' + p.lec + ' shows Student ✓' });
+    S.lastPay = { link: p.id, lec: p.lec, steps: steps };
+    J.toast('Link ' + p.id + ' paid — 5 steps written');
+    S.emit();
+  }
+
   function render(el) {
     el.appendChild(h('div', { class: 'an-actions', style: 'margin-bottom:10px' }, [
       h('button', { class: 'an-btn primary', id: 'btnWamd', text: '+ Add Wamd payment', onclick: wamdModal }),
       h('button', { class: 'an-btn primary', id: 'btnPayout', text: 'Mark payout received', onclick: payoutModal })]));
-    el.appendChild(h('p', { class: 'an-note', text: 'Replica of today’s list (search, two filters, Export, same columns). NEW: Refund on each paid row, + Add Wamd payment, Mark payout received. User decision: this is the ONLY place a payout is recorded. Ledger → Settlements no longer has “+ Record a settlement”. “+ Payment link” sits in the Accounting header, as today.' }));
+    if (S.lastPay) {
+      var lp = h('div', { class: 'an-card', id: 'anLastPay' }, [h('h3', { text: 'Last link paid — ' + S.lastPay.link + (S.lastPay.lec ? ' (class #' + S.lastPay.lec + ')' : '') })]);
+      S.lastPay.steps.forEach(function (st) {
+        lp.appendChild(h('div', { class: 'an-btnrow', style: 'margin:4px 0;align-items:flex-start' }, [
+          h('span', { class: 'an-badge ' + (S.lastPay.blocked ? 'warn' : 'ok'), text: st.k }),
+          h('span', { style: 'font-size:.82rem;line-height:1.5', text: st.t })]));
+      });
+      el.appendChild(lp);
+    }
+    el.appendChild(h('p', { class: 'an-note', text: 'Replica of today’s list (search, two filters, Export, same columns). NEW: Mark paid on an active class link (runs the paid-class flow), Refund on each paid row, + Add Wamd payment, Mark payout received. User decision: this is the ONLY place a payout is recorded. Ledger → Settlements no longer has “+ Record a settlement”. “+ Payment link” sits in the Accounting header, as today.' }));
     var q = h('input', { class: 'an-input wide', id: 'plSearch', placeholder: 'Search by title, customer, or number…', value: searchQ });
     q.addEventListener('input', function () { searchQ = q.value; S.emit(); var n = document.getElementById('plSearch'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } });
     var st = h('select', { class: 'an-select', id: 'plStatus' }, ['All Statuses', 'Active', 'Paid', 'Cancelled', 'Expired', 'Needs review'].map(function (o) { var e = h('option', { text: o }); if (o === statusFilter) e.selected = true; return e; }));
@@ -127,6 +159,7 @@
     }).forEach(function (p) {
       var cls = p.status === 'Paid' ? 'ok' : p.status === 'Active' ? 'info' : 'bad';
       var acts = h('div', { class: 'an-btnrow' });
+      if (p.status === 'Active' && p.lec) acts.appendChild(h('button', { class: 'an-btn small', 'data-act': 'mark-paid', 'data-link': p.id, text: 'Mark paid', onclick: function () { markPaid(p); } }));
       if (p.status === 'Paid') acts.appendChild(h('button', { class: 'an-btn small', 'data-act': 'refund', 'data-link': p.id, disabled: p.refunded >= p.amount, text: 'Refund', onclick: function () { refundModal(p); } }));
       if (p.manual) acts.appendChild(h('button', { class: 'an-btn small danger', 'data-act': 'undo-wamd', text: 'Undo', onclick: function () { undoWamd(p); } }));
       tb.appendChild(h('tr', { 'data-link': p.id }, [
