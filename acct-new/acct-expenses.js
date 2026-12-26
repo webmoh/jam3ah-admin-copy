@@ -62,10 +62,10 @@
     var st = S.recState(r);
     var amt = h('input', { class: 'an-input num', id: 'invAmt', type: 'number', step: '0.001', min: '0', value: r.amount });
     var date = h('input', { class: 'an-input', id: 'invDate', type: 'date', value: S.TODAY });
-    var from = h('select', { class: 'an-select', id: 'invFrom' }, [h('option', { value: '', text: 'Choose\\u2026' }), h('option', { value: 'Cash', text: 'Cash' }), h('option', { value: 'Bank', text: 'Bank' })]);
+    var from = h('select', { class: 'an-select', id: 'invFrom' }, [h('option', { value: '', text: 'Choose…' }), h('option', { value: 'Cash', text: 'Cash' }), h('option', { value: 'Bank', text: 'Bank' })]);
     var file = h('input', { class: 'an-input', id: 'invFile', placeholder: 'invoice.pdf' });
     var err = h('div', { class: 'an-err' });
-    var b = h('div', {}, [h('p', { class: 'an-note', text: r.name + ' \\u00b7 ' + r.cat + ' \\u00b7 ' + r.freq + (r.freq === 'Yearly' ? ' (month ' + (r.month || 1) + ')' : '') + ' \\u00b7 due day ' + r.day + ' \\u00b7 next ' + st.next }),
+    var b = h('div', {}, [h('p', { class: 'an-note', text: r.name + ' · ' + r.cat + ' · ' + r.freq + (r.freq === 'Yearly' ? ' (month ' + (r.month || 1) + ')' : '') + ' · due day ' + r.day + ' · next ' + st.next }),
       h('div', { class: 'an-row2' }, [h('div', { class: 'an-field' }, [h('label', { text: 'Amount (KWD)' }), amt]), h('div', { class: 'an-field' }, [h('label', { text: 'Date' }), date])]),
       h('div', { class: 'an-field' }, [h('label', { text: 'Paid from' }), from]),
       h('div', { class: 'an-field' }, [h('label', { text: 'Invoice file (optional)' }), file]), err]);
@@ -75,24 +75,25 @@
       if (!from.value) { err.textContent = 'Choose where the money went: Cash or Bank.'; return false; }
       var x = S.makeInvoice(r, { amount: a, date: date.value || S.TODAY, from: from.value, invoice: !!file.value.trim() });
       if (!x) { err.textContent = 'This expense cannot be invoiced.'; return false; }
-      J.toast('Invoice ' + x.id + ' created \\u2014 ' + S.periodLabel(x.date)); S.emit();
+      J.toast('Invoice ' + x.id + ' created — ' + S.periodLabel(x.date)); S.emit();
     } }]);
   }
 
   function expenseDetails(r) {
     var inv = (r.invoices || []).slice().reverse();
-    var b = h('div', {}, [h('p', { class: 'an-note', text: r.cat + ' \\u00b7 ' + r.freq + (r.freq === 'Yearly' ? ' (month ' + (r.month || 1) + ')' : '') + ' \\u00b7 due day ' + r.day + ' \\u00b7 ' + money(r.amount) + ' KWD' }),
+    var b = h('div', {}, [h('p', { class: 'an-note', text: r.cat + ' · ' + r.freq + (r.freq === 'Yearly' ? ' (month ' + (r.month || 1) + ')' : '') + ' · due day ' + r.day + ' · ' + money(r.amount) + ' KWD' }),
       h('h4', { style: 'margin:10px 0 6px;font-size:.8rem;color:#9BA3C2', text: 'Invoice history' }),
       inv.length ? h('table', { class: 'an-table' }, [h('thead', {}, [h('tr', {}, ['Date', 'Period', 'Amount', 'Recorded', 'File'].map(function (t) { return h('th', { text: t }); }))]),
-        h('tbody', {}, inv.map(function (i) { var e = S.entry(i.entry); return h('tr', {}, [h('td', { text: i.date }), h('td', { text: i.period }), h('td', { class: 'an-num', text: money(i.amount) }), h('td', { text: e ? (e.void ? 'Voided' : (e.state === 'recorded' ? 'Recorded' : 'To review')) : '-' }), h('td', { text: i.invoice ? '\\ud83d\\udcce file' : '-' })]); }))])
+        h('tbody', {}, inv.map(function (i) { var e = S.entry(i.entry); return h('tr', {}, [h('td', { text: i.date }), h('td', { text: i.period }), h('td', { class: 'an-num', text: money(i.amount) }), h('td', { text: e ? (e.void ? 'Voided' : (e.state === 'recorded' ? 'Recorded' : 'To review')) : '-' }), h('td', { text: i.invoice ? '📎 file' : '-' })]); }))])
         : h('div', { class: 'an-hint', text: 'No invoice made yet.' })]);
     J.modal(r.name, b, [{ label: 'Close' }]);
   }
 
   function render(el) {
     el.appendChild(h('div', { class: 'an-head' }, [h('h2', { text: 'Expenses' }), h('div', { class: 'an-actions' }, [
-      inner === 'rec' ? h('button', { class: 'an-btn primary', id: 'btnAddRec', text: '+ Add expense', onclick: function () { expenseForm(null); } }) : null,
-      h('button', { class: 'an-btn primary', id: 'btnAddExp', text: '+ Add expense', onclick: function () { addModal(null); } })])]));
+      inner === 'rec'
+        ? h('button', { class: 'an-btn primary', id: 'btnAddRec', text: '+ Add recurring expense', onclick: function () { expenseForm(null); } })
+        : h('button', { class: 'an-btn primary', id: 'btnAddExp', text: '+ Add expense', onclick: function () { addModal(null); } })])]));
     var tabs = h('div', { class: 'an-inner' });
     [['exp', 'Expenses'], ['rec', 'Recurring']].forEach(function (t) { tabs.appendChild(h('button', { class: 'an-chip' + (inner === t[0] ? ' active' : ''), 'data-inner': t[0], text: t[1], onclick: function () { inner = t[0]; S.emit(); } })); });
     el.appendChild(tabs);
@@ -110,7 +111,7 @@
         var badge = r.disabled ? h('span', { class: 'an-badge', text: 'Disabled' })
           : h('span', { class: 'an-badge ' + (st.due ? 'warn' : (st.invoiced ? 'ok' : '')), text: st.label });
         var acts = h('div', { class: 'an-btnrow' }, [
-          h('button', { class: 'an-btn small primary', 'data-act': 'invoice', disabled: !!r.disabled, text: '\\ud83e\\uddfe Invoice', onclick: function () { invoiceModal(r); } }),
+          h('button', { class: 'an-btn small primary', 'data-act': 'invoice', disabled: !!r.disabled, text: '🧾 Invoice', onclick: function () { invoiceModal(r); } }),
           h('button', { class: 'an-btn small', 'data-act': 'details', text: 'Details', onclick: function () { expenseDetails(r); } }),
           h('button', { class: 'an-btn small', 'data-act': 'edit', text: 'Edit', onclick: function () { expenseForm(r); } }),
           h('button', { class: 'an-btn small' + (r.disabled ? '' : ' danger'), 'data-act': 'toggle', text: r.disabled ? 'Enable' : 'Disable', onclick: function () {
@@ -125,7 +126,7 @@
       table = h('table', { class: 'an-table', id: 'anRecurring' }, [h('thead', {}, [h('tr', {}, ['Category', 'Item', 'Cost', 'Schedule', 'This period', ''].map(function (t, i) { return h('th', { class: i === 2 ? 'an-num' : '', text: t }); }))]), tb]);
     }
     el.appendChild(h('div', { class: 'an-tablewrap' }, [table]));
-    el.appendChild(h('p', { class: 'an-note', text: inner === 'rec' ? 'This period reads Due when the due day has come and no invoice is made for it, and \\u2713 Invoiced once one is. The panel never sends a reminder \\u2014 this column is the reminder. Invoices already made keep their own amount and period.' : 'Default account is Bank; you can pick Cash. Salaries are in Employees.' }));
+    el.appendChild(h('p', { class: 'an-note', text: inner === 'rec' ? 'This period reads Due when the due day has come and no invoice is made for it, and ✓ Invoiced once one is. The panel never sends a reminder — this column is the reminder. Invoices already made keep their own amount and period.' : 'Default account is Bank; you can pick Cash. Salaries are in Employees.' }));
   }
   J.register('expenses', { label: 'Expenses', render: render });
 })();
