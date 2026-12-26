@@ -51,6 +51,7 @@
     entries: [], audit: [], bills: [], transfers: [], expenses: [], _id: 1, _bill: 1, _tr: 1, _ex: 1,
     listeners: [],
     pricing: {
+      bySize: false, // one price for every class size until the owner says otherwise
       groups: [ // size, first hour, additional hour (KWD)
         { size: '1 student', first: 17, add: 15 }, { size: '2 students', first: 30, add: 24 },
         { size: '3 students', first: 39, add: 33 }, { size: '4 students', first: 44, add: 40 },
@@ -85,7 +86,14 @@
     return r || { pct: 0, fixed: 0 };
   };
   store.fee = function (gw, method, gross) { var r = store.feeFor(gw, method); return r3(gross * r.pct / 100 + r.fixed); };
-  store.classPrice = function (g, hours) { var p = store.pricing.groups[g - 1]; return r3(p.first + Math.max(0, hours - 1) * p.add); };
+  // Owner (2026-12-26): one price for every class — first hour 17.000, each
+  // additional hour in the same class 15.000. Whether the price changes with the
+  // number of students is still open, so the five group rows stay in the data and
+  // pricing.bySize switches between them without touching anything else.
+  store.classPrice = function (g, hours) {
+    var p = store.pricing.bySize ? (store.pricing.groups[g - 1] || store.pricing.groups[0]) : store.pricing.groups[0];
+    return r3(p.first + Math.max(0, hours - 1) * p.add);
+  };
   // What this teacher is paid for one hour of a class, and where that number comes
   // from: his own rate — the single hourly rate, or the bundle's rate when the class
   // is on a bundle and he is paid by bundle. The teacher's bill in Lectures and his
