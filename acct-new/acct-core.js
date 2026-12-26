@@ -493,13 +493,6 @@
     return (store.refunds || []).filter(function (r) { return r.key === key; })[0];
   };
 
-  // Every link already collected in this demo earns the commission of whoever
-  // recorded it, on the day it was collected — the same call the live Mark paid uses.
-  store.links.forEach(function (p) {
-    if (p.status !== 'Paid' || p.refunded >= p.amount) return;
-    store.accrueCommission(p.by, r3(p.amount - (p.refunded || 0)), { type: 'commission', ref: p.id, label: 'Payment link ' + p.id }, p.id, p.date);
-  });
-
   // Refunds the demo starts with (invented data, like everything else here): one
   // already recorded on a payment link, a class cancelled with the money given
   // back, a no-show refunded in full, and a duplicate payment — the last three
@@ -944,6 +937,14 @@
     store.commPays.push({ employee: name, amount: amt, entry: id, date: TODAY });
     return id;
   };
+
+  // Every link already collected in this demo earns the commission of whoever
+  // recorded it, on the day it was collected — the same call the live Mark paid uses.
+  store.links.forEach(function (p) {
+    if (p.status !== 'Paid' || p.refunded >= p.amount) return;
+    store.accrueCommission(p.by, r3(p.amount - (p.refunded || 0)), { type: 'commission', ref: p.id, label: 'Payment link ' + p.id }, p.id, p.date);
+  });
+
 
   // ── shell ───────────────────────────────────────────────────────────────
   var tabs = [], current = 'paylinks', root = null, body = null;
