@@ -29,7 +29,7 @@
  '.jm-ps select,.jm-ps input{background:#151A30;border:1px solid rgba(155,163,194,.2);color:#F1F3F9;border-radius:6px;padding:4px 6px;font-size:.78rem}',
  '.jm-ps input[type=number]{width:74px}',
  '.jm-ps select.jm-ps-src{min-width:210px;max-width:100%}',
- '.jm-ps .jm-net{color:#4ADE80}',
+ '.jm-ps .jm-net{color:#4ADE80;flex-basis:100%;padding-left:66px}',
  '.jm-ps .jm-ps-amt{color:#9BA3C2;font-size:.74rem;white-space:nowrap;flex-basis:100%;padding-left:66px}',
  '.jm-ps-msg{font-size:.75rem;margin:8px 0 0}',
  '.jm-ps-msg.bad{color:#FBBF24}',
