@@ -76,6 +76,13 @@
         ? 'This class was paid ' + money(paid) + '. Where does that money go?'
         : 'Nothing was paid on this class, so there is no money to settle.' })
     ]);
+    // The owner (2026-12-26): the refund amount is typed by hand — a class is often
+    // refunded in part, depending on why it was cancelled.
+    var amtIn = h('input', { class: 'an-input', type: 'number', min: '0', step: '0.001', value: String(paid), id: 'cmAmt' });
+    var amtRow = h('label', { class: 'an-field', id: 'cmAmtRow', style: paid > 0 ? '' : 'display:none' }, [
+      h('span', { text: 'Refund amount (KWD)' }), amtIn,
+      h('span', { class: 'an-hint', text: 'Prefilled with what the class was paid. Lower it when only part is given back.' })
+    ]);
     if (paid > 0) {
       var wrap = h('div', { class: 'an-src' });
       MONEY.forEach(function (c) {
@@ -88,24 +95,37 @@
           choice = c[0];
           [].forEach.call(wrap.children, function (x) { x.classList.remove('picked'); });
           opt.classList.add('picked');
+          document.getElementById('cmAmtRow').style.display = (c[0] === 'refund') ? '' : 'none';
         });
         wrap.appendChild(opt);
       });
       box.appendChild(wrap);
     }
     var payT = h('input', { type: 'checkbox', id: 'cp-' + l.n, disabled: isNoShow });
+    var tAmtIn = h('input', { class: 'an-input', type: 'number', min: '0', step: '0.001', value: String(r3(l.tamt || 0)), id: 'cpAmt', disabled: true });
+    var tAmtRow = h('label', { class: 'an-field', id: 'cpAmtRow', style: 'display:none' }, [
+      h('span', { text: 'Teacher amount (KWD)' }), tAmtIn,
+      h('span', { class: 'an-hint', text: 'Prefilled with the class\u2019s teacher amount. Change it to the figure agreed with the teacher.' })
+    ]);
+    payT.addEventListener('change', function () { tAmtRow.style.display = payT.checked ? '' : 'none'; tAmtIn.disabled = !payT.checked; });
     var payTRow = h('label', { class: 'an-src-opt' + (isNoShow ? ' an-dim' : '') }, [payT,
       h('div', {}, [h('strong', { text: 'Pay the teacher for this class' }),
         h('div', { class: 'an-hint', text: isNoShow ? 'A no-show never pays the teacher.' : 'Jam3ah\u2019s rule: a class the student cancelled after paying does pay the teacher.' })])]);
     box.appendChild(payTRow);
+    box.appendChild(tAmtRow);
+    box.appendChild(amtRow);
     J.modal(isNoShow ? 'No-show: class #' + l.n : 'Cancel class #' + l.n, box, [
       { label: 'Back' },
       { label: isNoShow ? 'Mark no-show' : 'Cancel class', cls: 'primary', fn: function () {
           if (paid > 0 && !choice) { J.toast('Pick where the money goes first'); return false; }
-          var r = S.cancelClass(l.n, { noShow: isNoShow, payTeacher: !!(payT && payT.checked) });
+          var tAmt = parseFloat((document.getElementById('cpAmt') || {}).value);
+          if (payT.checked && !(tAmt >= 0)) { J.toast('Type the teacher amount'); return false; }
+          var r = S.cancelClass(l.n, { noShow: isNoShow, payTeacher: !!payT.checked, teacherAmount: tAmt });
           if (!r) { J.toast('This class cannot be cancelled'); return; }
           if (r.blocked) { J.toast('The teacher bill on this class is already paid in Payable. Undo that transfer first.'); return; }
-          if (paid > 0) S.settleCancelled(l, choice);
+          var give = parseFloat((document.getElementById('cmAmt') || {}).value);
+          if (paid > 0 && choice === 'refund' && !(give >= 0)) { J.toast('Type the refund amount'); return false; }
+          if (paid > 0) S.settleCancelled(l, choice, choice === 'refund' ? give : null);
           J.toast('Class #' + l.n + (isNoShow ? ' marked as a no-show' : ' cancelled') + (paid > 0 ? ' — money: ' + choice : ''));
           S.emit();
         } }
@@ -232,7 +252,7 @@
     if (rec.ignore) acts.appendChild(h('button', { class: 'an-btn small danger', 'data-act': 'undo-ignore', text: 'Undo', onclick: function () { undo(l, 'ignore'); } }));
     td(acts);
     td(h('span', {}, [status(l),
-      l.cancelMoney ? h('span', { class: 'an-badge warn', style: 'margin-left:4px', title: 'Where the money of this cancelled class went', text: MONEY_LABEL[l.cancelMoney] + (l.cancelMoney !== 'hours' ? ' ' + money(S.paidAmountOf(l)) : '') }) : null,
+      l.cancelMoney ? h('span', { class: 'an-badge warn', style: 'margin-left:4px', title: 'Where the money of this cancelled class went', text: MONEY_LABEL[l.cancelMoney] + (l.cancelMoney !== 'hours' ? ' ' + money(l.cancelAmount != null ? l.cancelAmount : S.paidAmountOf(l)) : '') }) : null,
       l.hoursPending ? h('span', { class: 'an-badge info', style: 'margin-left:4px', title: 'The link granted the bundle; the class hours leave the balance when the class is done', text: 'hours wait for the class' }) : null]));
     tr.lastChild.appendChild(document.createTextNode(' '));
     if (any) tr.lastChild.appendChild(h('span', { class: 'an-badge info an-lock', title: 'Locked in Appointments while anything is recorded here', text: 'locked in Appointments' }));
